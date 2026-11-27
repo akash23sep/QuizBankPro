@@ -29,7 +29,8 @@ function qbp_get_public_quiz( $quiz_id ) {
 		)
 	);
 
-	$grouped = array();
+	$grouped      = array();
+	$seen_answers = array();
 	foreach ( (array) $rows as $row ) {
 		$id = (int) $row->question_id;
 		if ( ! isset( $grouped[ $id ] ) ) {
@@ -41,7 +42,13 @@ function qbp_get_public_quiz( $quiz_id ) {
 				'correct_count'  => 0,
 				'answers'        => array(),
 			);
+			$seen_answers[ $id ] = array();
 		}
+		$answer_id = (int) $row->answer_id;
+		if ( isset( $seen_answers[ $id ][ $answer_id ] ) ) {
+			continue;
+		}
+		$seen_answers[ $id ][ $answer_id ] = true;
 		$grouped[ $id ]->answers[] = $row;
 		$grouped[ $id ]->correct_count += (int) ( 1 === (int) $row->is_correct );
 	}

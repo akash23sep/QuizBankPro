@@ -6,18 +6,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once plugin_dir_path( __FILE__ ) . 'controllers/quiz-controller.php';
 
-/** Enqueue early enough for shortcode use in any theme content area. */
-function qbp_enqueue_public_assets() {
+/** Register assets before shortcode rendering in both block and classic themes. */
+function qbp_register_public_assets() {
 	$base_url = plugin_dir_url( __FILE__ );
-	wp_enqueue_style( 'qbp-public', $base_url . 'css/qbp-public.css', array(), '1.1.1' );
-	wp_enqueue_script( 'qbp-public', $base_url . 'js/qbp-public.js', array(), '1.1.2', true );
+	wp_register_style( 'qbp-public', $base_url . 'css/qbp-public.css', array(), '1.1.1' );
+	wp_register_script( 'qbp-public', $base_url . 'js/qbp-public.js', array(), '1.1.2', true );
 }
-add_action( 'wp_enqueue_scripts', 'qbp_enqueue_public_assets' );
+add_action( 'init', 'qbp_register_public_assets' );
 
 /** Render a quiz without printing directly from the shortcode callback. */
 function qbp_render_quiz_shortcode( $atts ) {
 	$atts = shortcode_atts( array( 'id' => '' ), $atts, 'quizbank_quiz' );
-	$id   = is_scalar( $atts['id'] ) ? (string) $atts['id'] : '';
+	$id   = is_scalar( $atts['id'] ) ? trim( (string) $atts['id'] ) : '';
 	if ( ! preg_match( '/^[1-9][0-9]*$/', $id ) || false === filter_var( $id, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) ) ) {
 		return '<p class="qbp-notice">' . esc_html__( 'This quiz is not available.', 'quizbank-pro' ) . '</p>';
 	}
@@ -26,6 +26,9 @@ function qbp_render_quiz_shortcode( $atts ) {
 	if ( ! $quiz || empty( $quiz->questions ) ) {
 		return '<p class="qbp-notice">' . esc_html__( 'This quiz is not available.', 'quizbank-pro' ) . '</p>';
 	}
+
+	wp_enqueue_style( 'qbp-public' );
+	wp_enqueue_script( 'qbp-public' );
 
 	$instance_id = wp_unique_id( 'qbp-quiz-' );
 	ob_start();
