@@ -52,3 +52,4 @@ require_once plugin_dir_path( __FILE__ ) . 'admin/controllers/quizzes-controller
 require_once plugin_dir_path( __FILE__ ) . 'admin/controllers/question-topics-controller.php';
 require_once plugin_dir_path( __FILE__ ) . 'admin/controllers/questions-controller.php';
 require_once plugin_dir_path( __FILE__ ) . 'admin/admin-views-router.php';
+require_once plugin_dir_path( __FILE__ ) . 'public/public-views-router.php';

@@ -1,0 +1,57 @@
+.qbp-quiz {
+	--qbp-ink: #18243a;
+	--qbp-muted: #52627a;
+	--qbp-primary: #3155db;
+	box-sizing: border-box;
+	max-width: 760px;
+	margin: 2rem auto;
+	padding: clamp(1.25rem, 4vw, 2.5rem);
+	border: 1px solid #dce4f0;
+	border-radius: 20px;
+	background: #fff;
+	color: var(--qbp-ink);
+	box-shadow: 0 14px 45px rgba(36, 55, 95, .09);
+}
+.qbp-quiz *, .qbp-quiz *::before, .qbp-quiz *::after { box-sizing: border-box; }
+.qbp-quiz [hidden] { display: none !important; }
+.qbp-quiz__header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.75rem; }
+.qbp-quiz__header h2 { margin: .3rem 0 0; color: var(--qbp-ink); font-size: clamp(1.45rem, 4vw, 2rem); line-height: 1.2; }
+.qbp-quiz__eyebrow { color: var(--qbp-primary); font-size: .75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.qbp-quiz__cover { width: 76px; height: 76px; object-fit: cover; border-radius: 14px; }
+.qbp-question__progress { display: flex; justify-content: space-between; color: var(--qbp-muted); font-size: .875rem; font-weight: 600; }
+.qbp-question__progress-track { height: 7px; margin: .65rem 0 1.75rem; border-radius: 99px; background: #e9eef7; overflow: hidden; }
+.qbp-question__progress-track span { display: block; height: 100%; border-radius: inherit; background: var(--qbp-primary); }
+.qbp-question__heading { margin: 0 0 1rem; color: var(--qbp-ink); font-size: 1.3rem; font-weight: 700; line-height: 1.45; }
+.qbp-question__heading p:last-child, .qbp-question__hint p:last-child { margin-bottom: 0; }
+.qbp-question__image { display: block; max-width: 100%; max-height: 320px; margin: 1rem 0; border-radius: 12px; object-fit: contain; }
+.qbp-question__hint { margin: 0 0 1.25rem; color: var(--qbp-muted); }
+.qbp-question__hint summary { cursor: pointer; color: #2747b6; font-weight: 600; }
+.qbp-question__answers { display: grid; gap: .7rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.qbp-question__answers legend { margin-bottom: .8rem; padding: 0; color: var(--qbp-muted); font-size: .9rem; }
+.qbp-answer { display: flex; align-items: center; gap: .8rem; margin: 0; padding: 1rem; border: 1px solid #d8e1ef; border-radius: 12px; background: #f9fbff; color: var(--qbp-ink); cursor: pointer; line-height: 1.4; }
+.qbp-answer:hover { border-color: #8aa0e9; }
+.qbp-answer:focus-within { outline: 3px solid #91a5f2; outline-offset: 2px; }
+.qbp-answer input { flex: 0 0 auto; width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--qbp-primary); }
+.qbp-answer__text { flex: 1; }
+.qbp-answer__result { font-size: .75rem; font-weight: 700; }
+.qbp-answer.is-correct { border-color: #54a877; background: #e5f7eb; color: #14552e; }
+.qbp-answer.is-wrong { border-color: #d97b7b; background: #fff0f0; color: #8b2020; }
+.qbp-question__feedback { min-height: 1.5em; margin: 1rem 0; font-weight: 700; }
+.qbp-question__feedback.is-correct { color: #176534; }
+.qbp-question__feedback.is-wrong { color: #9c2525; }
+.qbp-quiz__navigation { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1.5rem; }
+.qbp-quiz .qbp-button { display: inline-block; padding: .8rem 1.35rem; border: 1px solid transparent; border-radius: 10px; font: inherit; font-weight: 700; line-height: 1.2; cursor: pointer; }
+.qbp-quiz .qbp-button--primary { background: var(--qbp-primary); color: #fff; }
+.qbp-quiz .qbp-button--secondary { border-color: #cad5e6; background: #fff; color: var(--qbp-ink); }
+.qbp-quiz .qbp-button:focus-visible { outline: 3px solid #91a5f2; outline-offset: 3px; }
+.qbp-quiz .qbp-button:disabled { opacity: .5; cursor: not-allowed; }
+.qbp-quiz__complete { padding: 1rem 0; text-align: center; }
+.qbp-quiz__complete-icon { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: #e5f7eb; color: #176534; font-size: 2rem; }
+.qbp-quiz__complete h3 { margin: 1rem 0 .5rem; color: var(--qbp-ink); }
+.qbp-quiz__complete p { margin: 0 0 1.5rem; color: var(--qbp-muted); }
+@media (max-width: 480px) {
+	.qbp-quiz { border-radius: 14px; }
+	.qbp-answer { flex-wrap: wrap; }
+	.qbp-answer__result { flex-basis: 100%; padding-left: 1.9rem; }
+	.qbp-quiz__cover { width: 56px; height: 56px; }
+}
