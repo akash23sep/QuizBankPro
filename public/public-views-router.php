@@ -9,8 +9,8 @@ require_once plugin_dir_path( __FILE__ ) . 'controllers/quiz-controller.php';
 /** Enqueue early enough for shortcode use in any theme content area. */
 function qbp_enqueue_public_assets() {
 	$base_url = plugin_dir_url( __FILE__ );
-	wp_enqueue_style( 'qbp-public', $base_url . 'css/qbp-public.css', array(), '1.1.0' );
-	wp_enqueue_script( 'qbp-public', $base_url . 'js/qbp-public.js', array(), '1.1.0', true );
+	wp_enqueue_style( 'qbp-public', $base_url . 'css/qbp-public.css', array(), '1.1.1' );
+	wp_enqueue_script( 'qbp-public', $base_url . 'js/qbp-public.js', array(), '1.1.2', true );
 }
 add_action( 'wp_enqueue_scripts', 'qbp_enqueue_public_assets' );
 

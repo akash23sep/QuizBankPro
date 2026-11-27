@@ -10,6 +10,15 @@ document.addEventListener('DOMContentLoaded', function() {
 		let current = 0;
 		body.hidden = false;
 
+		function updateProgress() {
+			const answered = questions.filter(function(question) { return question.dataset.answered === '1'; }).length;
+			const percent = Math.floor(answered * 100 / questions.length);
+			questions.forEach(function(question) {
+				question.querySelector('.qbp-question__progress-value').textContent = percent + '%';
+				question.querySelector('.qbp-question__progress-track span').style.width = percent + '%';
+			});
+		}
+
 		function show(index) {
 			questions.forEach(function(question, questionIndex) {
 				question.hidden = questionIndex !== index;
@@ -26,17 +35,27 @@ document.addEventListener('DOMContentLoaded', function() {
 			const answers = Array.from(question.querySelectorAll('.qbp-answer'));
 			const required = Number(question.dataset.correctCount);
 			const feedback = question.querySelector('.qbp-question__feedback');
+			const check = question.querySelector('[data-action="check"]');
 			question.addEventListener('change', function(event) {
 				if (!event.target.matches('input') || question.dataset.answered === '1') {
 					return;
 				}
+				check.disabled = !answers.some(function(answer) { return answer.querySelector('input').checked; });
+			});
+
+			check.addEventListener('click', function() {
+				if (check.disabled || question.dataset.answered === '1') {
+					return;
+				}
 				const selected = answers.filter(function(answer) { return answer.querySelector('input').checked; });
-				if (selected.length !== required) {
+				if (!selected.length) {
 					return;
 				}
 
-				const correct = selected.every(function(answer) { return answer.dataset.correct === '1'; });
+				const correct = selected.length === required && selected.every(function(answer) { return answer.dataset.correct === '1'; });
 				question.dataset.answered = '1';
+				updateProgress();
+				check.disabled = true;
 				answers.forEach(function(answer) {
 					const input = answer.querySelector('input');
 					if (answer.dataset.correct === '1') {

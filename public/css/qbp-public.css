@@ -36,6 +36,8 @@
 .qbp-answer__result { font-size: .75rem; font-weight: 700; }
 .qbp-answer.is-correct { border-color: #54a877; background: #e5f7eb; color: #14552e; }
 .qbp-answer.is-wrong { border-color: #d97b7b; background: #fff0f0; color: #8b2020; }
+.qbp-quiz .qbp-question__check { margin-top: 1rem; }
+.qbp-question[data-answered="1"] .qbp-answer { cursor: not-allowed; }
 .qbp-question__feedback { min-height: 1.5em; margin: 1rem 0; font-weight: 700; }
 .qbp-question__feedback.is-correct { color: #176534; }
 .qbp-question__feedback.is-wrong { color: #9c2525; }

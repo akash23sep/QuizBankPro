@@ -22,9 +22,9 @@ $total = count( $quiz->questions );
 			<div class="qbp-question" data-correct-count="<?php echo esc_attr( $question->correct_count ); ?>"<?php echo 0 === $index ? '' : ' hidden'; ?>>
 				<div class="qbp-question__progress">
 					<span><?php printf( esc_html__( 'Question %1$d of %2$d', 'quizbank-pro' ), $index + 1, $total ); ?></span>
-					<span aria-hidden="true"><?php echo esc_html( round( ( $index + 1 ) * 100 / $total ) ); ?>%</span>
+					<span class="qbp-question__progress-value" aria-hidden="true">0%</span>
 				</div>
-				<div class="qbp-question__progress-track" aria-hidden="true"><span style="width: <?php echo esc_attr( round( ( $index + 1 ) * 100 / $total ) ); ?>%"></span></div>
+				<div class="qbp-question__progress-track" aria-hidden="true"><span style="width: 0%"></span></div>
 				<div class="qbp-question__heading" id="<?php echo esc_attr( $question_id ); ?>" tabindex="-1"><?php echo wp_kses_post( $question->question_text ); ?></div>
 				<?php if ( ! empty( $question->question_image ) ) : ?>
 					<img class="qbp-question__image" src="<?php echo esc_url( $question->question_image ); ?>" alt="<?php esc_attr_e( 'Question illustration', 'quizbank-pro' ); ?>" loading="lazy">
@@ -43,6 +43,7 @@ $total = count( $quiz->questions );
 						</label>
 					<?php endforeach; ?>
 				</fieldset>
+				<button type="button" class="qbp-button qbp-button--primary qbp-question__check" data-action="check" disabled><?php esc_html_e( 'Check Answer', 'quizbank-pro' ); ?></button>
 				<p class="qbp-question__feedback" role="status" aria-live="polite" data-success="<?php esc_attr_e( 'Correct! Well done.', 'quizbank-pro' ); ?>" data-error="<?php esc_attr_e( 'Not quite. Review the correct answers above.', 'quizbank-pro' ); ?>"></p>
 				<div class="qbp-quiz__navigation">
 					<button type="button" class="qbp-button qbp-button--secondary" data-action="back"<?php echo 0 === $index ? ' disabled' : ''; ?>><?php esc_html_e( 'Back', 'quizbank-pro' ); ?></button>
