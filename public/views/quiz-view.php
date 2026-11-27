@@ -22,9 +22,15 @@ $total = count( $quiz->questions );
 			<div class="qbp-question" data-correct-count="<?php echo esc_attr( $question->correct_count ); ?>"<?php echo 0 === $index ? '' : ' hidden'; ?>>
 				<div class="qbp-question__progress">
 					<span><?php printf( esc_html__( 'Question %1$d of %2$d', 'quizbank-pro' ), $index + 1, $total ); ?></span>
-					<span class="qbp-question__progress-value" aria-hidden="true">0%</span>
+					<span class="qbp-question__progress-value">0%</span>
 				</div>
-				<div class="qbp-question__progress-track" aria-hidden="true"><span style="width: 0%"></span></div>
+				<?php if ( 0 === $index ) : ?>
+					<div class="qbp-question__progress-track" role="list" aria-label="<?php esc_attr_e( 'Question results', 'quizbank-pro' ); ?>" data-unanswered="<?php esc_attr_e( 'Unanswered.', 'quizbank-pro' ); ?>" data-correct="<?php esc_attr_e( 'Correct.', 'quizbank-pro' ); ?>" data-wrong="<?php esc_attr_e( 'Incorrect.', 'quizbank-pro' ); ?>" data-current="<?php esc_attr_e( 'Current question.', 'quizbank-pro' ); ?>">
+						<?php foreach ( $quiz->questions as $segment_index => $segment_question ) : ?>
+							<span class="qbp-question__progress-segment<?php echo 0 === $segment_index ? ' is-current' : ''; ?>" role="listitem"><span class="qbp-question__progress-text"><?php printf( esc_html__( 'Question %d:', 'quizbank-pro' ), $segment_index + 1 ); ?> <span class="qbp-question__progress-status"><?php esc_html_e( 'Unanswered.', 'quizbank-pro' ); ?></span> <span class="qbp-question__progress-current"><?php echo 0 === $segment_index ? esc_html__( 'Current question.', 'quizbank-pro' ) : ''; ?></span></span></span>
+						<?php endforeach; ?>
+					</div>
+				<?php endif; ?>
 				<div class="qbp-question__heading" id="<?php echo esc_attr( $question_id ); ?>" tabindex="-1"><?php echo wp_kses_post( $question->question_text ); ?></div>
 				<?php if ( ! empty( $question->question_image ) ) : ?>
 					<img class="qbp-question__image" src="<?php echo esc_url( $question->question_image ); ?>" alt="<?php esc_attr_e( 'Question illustration', 'quizbank-pro' ); ?>" loading="lazy">

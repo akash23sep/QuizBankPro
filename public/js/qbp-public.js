@@ -7,6 +7,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
 		const questions = Array.from(body.querySelectorAll('.qbp-question'));
 		const complete = body.querySelector('.qbp-quiz__complete');
+		const track = body.querySelector('.qbp-question__progress-track');
+		const segments = Array.from(track.querySelectorAll('.qbp-question__progress-segment'));
 		let current = 0;
 		body.hidden = false;
 
@@ -15,8 +17,24 @@ document.addEventListener('DOMContentLoaded', function() {
 			const percent = Math.floor(answered * 100 / questions.length);
 			questions.forEach(function(question) {
 				question.querySelector('.qbp-question__progress-value').textContent = percent + '%';
-				question.querySelector('.qbp-question__progress-track span').style.width = percent + '%';
 			});
+			segments.forEach(function(segment, index) {
+				const result = questions[index].dataset.result;
+				segment.classList.toggle('is-correct', result === 'correct');
+				segment.classList.toggle('is-wrong', result === 'wrong');
+				segment.classList.toggle('is-current', index === current);
+				segment.querySelector('.qbp-question__progress-status').textContent = track.dataset[result || 'unanswered'];
+				segment.querySelector('.qbp-question__progress-current').textContent = index === current ? track.dataset.current : '';
+			});
+			if (current < segments.length) {
+				const trackBounds = track.getBoundingClientRect();
+				const segmentBounds = segments[current].getBoundingClientRect();
+				if (segmentBounds.left < trackBounds.left) {
+					track.scrollLeft += segmentBounds.left - trackBounds.left;
+				} else if (segmentBounds.right > trackBounds.right) {
+					track.scrollLeft += segmentBounds.right - trackBounds.right;
+				}
+			}
 		}
 
 		function show(index) {
@@ -25,6 +43,10 @@ document.addEventListener('DOMContentLoaded', function() {
 			});
 			complete.hidden = index !== questions.length;
 			current = index;
+			if (index < questions.length) {
+				questions[index].insertBefore(track, questions[index].querySelector('.qbp-question__heading'));
+			}
+			updateProgress();
 			const target = index === questions.length ? complete.querySelector('h3') : questions[index].querySelector('.qbp-question__heading');
 			if (target) {
 				target.focus();
@@ -54,6 +76,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 				const correct = selected.length === required && selected.every(function(answer) { return answer.dataset.correct === '1'; });
 				question.dataset.answered = '1';
+				question.dataset.result = correct ? 'correct' : 'wrong';
 				updateProgress();
 				check.disabled = true;
 				answers.forEach(function(answer) {
@@ -84,5 +107,6 @@ document.addEventListener('DOMContentLoaded', function() {
 				show(current + 1);
 			}
 		});
+		updateProgress();
 	});
 });
