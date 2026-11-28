@@ -42,11 +42,11 @@ function qbp_get_quizzes_for_display( $orderby = 'id', $order = 'desc' ) {
 	$secondary_order   = 'q.id' === $sort['column'] ? '' : ', q.id DESC';
 
 	return $wpdb->get_results(
-		"SELECT q.id, q.title, q.layout_style, q.quiz_image, q.is_active, q.created_at, qt.quiz_topic_name, COUNT(m.question_id) AS total_questions
+		"SELECT q.id, q.title, q.layout_style, q.quiz_image, q.passing_score, q.is_active, q.created_at, qt.quiz_topic_name, COUNT(m.question_id) AS total_questions
 		FROM {$quizzes_table} q
 		LEFT JOIN {$quiz_topics_table} qt ON q.quiz_topic_id = qt.id
 		LEFT JOIN {$mapping_table} m ON q.id = m.quiz_id
-		GROUP BY q.id, q.title, q.layout_style, q.quiz_image, q.is_active, q.created_at, qt.quiz_topic_name
+		GROUP BY q.id, q.title, q.layout_style, q.quiz_image, q.passing_score, q.is_active, q.created_at, qt.quiz_topic_name
 		ORDER BY {$sort['column']} {$order_sql}{$secondary_order}"
 	);
 }
@@ -56,7 +56,7 @@ function qbp_render_quizzes_table_rows( $quizzes ) {
 	?>
 	<?php if ( empty( $quizzes ) ) : ?>
 		<tr>
-			<td colspan="7" class="colspanchange"><?php esc_html_e( 'No quizzes defined yet. Create your first quiz on the left.', 'quizbank-pro' ); ?></td>
+			<td colspan="8" class="colspanchange"><?php esc_html_e( 'No quizzes defined yet. Create your first quiz on the left.', 'quizbank-pro' ); ?></td>
 		</tr>
 	<?php else : ?>
 		<?php foreach ( $quizzes as $quiz ) : ?>
@@ -105,6 +105,9 @@ function qbp_render_quizzes_table_rows( $quizzes ) {
 							<?php esc_html_e( 'Unassigned', 'quizbank-pro' ); ?>
 						</span>
 					<?php endif; ?>
+				</td>
+				<td>
+					<?php echo null === $quiz->passing_score ? esc_html__( 'Not Scored', 'quizbank-pro' ) : esc_html( $quiz->passing_score ); ?>
 				</td>
 				<td>
 					<?php echo ! empty( $quiz->is_active ) ? esc_html__( 'Active', 'quizbank-pro' ) : esc_html__( 'Inactive', 'quizbank-pro' ); ?>
@@ -170,6 +173,23 @@ function qbp_process_quiz_form() {
 	$is_active     = ! empty( $_POST['is_active'] ) ? 1 : 0;
 	$layout_style = isset( $_POST['layout_style'] ) ? sanitize_key( wp_unslash( $_POST['layout_style'] ) ) : 'paged';
 	$allowed_layout_styles = array( 'paged', 'single_scroll' );
+	$passing_score = null;
+
+	if ( isset( $_POST['passing_score'] ) ) {
+		if ( ! is_string( $_POST['passing_score'] ) ) {
+			add_settings_error( 'qbp_messages', 'qbp_quiz_passing_score_invalid', __( 'Passing score must be a whole number from 0 to 100, or empty for a quiz that is not scored.', 'quizbank-pro' ), 'error' );
+			return;
+		}
+
+		$score_input = trim( wp_unslash( $_POST['passing_score'] ) );
+		if ( '' !== $score_input ) {
+			if ( ! preg_match( '/\A0*(?:[0-9]|[1-9][0-9]|100)\z/', $score_input ) ) {
+				add_settings_error( 'qbp_messages', 'qbp_quiz_passing_score_invalid', __( 'Passing score must be a whole number from 0 to 100, or empty for a quiz that is not scored.', 'quizbank-pro' ), 'error' );
+				return;
+			}
+			$passing_score = (int) $score_input;
+		}
+	}
 
 	if ( ! in_array( $layout_style, $allowed_layout_styles, true ) ) {
 		$layout_style = 'paged';
@@ -244,11 +264,12 @@ function qbp_process_quiz_form() {
 				'title'        => $title,
 				'layout_style' => $layout_style,
 				'quiz_image'   => $quiz_image_url,
+				'passing_score' => $passing_score,
 				'is_active'    => $is_active,
 				'modified_at'  => $current_time,
 			),
 			array( 'id' => $target_quiz_id ),
-			array( '%d', '%s', '%s', '%s', '%d', '%s' ),
+			array( '%d', '%s', '%s', '%s', '%d', '%d', '%s' ),
 			array( '%d' )
 		);
 
@@ -269,11 +290,12 @@ function qbp_process_quiz_form() {
 			'title'        => $title,
 			'layout_style' => $layout_style,
 			'quiz_image'   => $quiz_image_url,
+			'passing_score' => $passing_score,
 			'is_active'    => $is_active,
 			'created_at'   => $current_time,
 			'modified_at'  => $current_time,
 		),
-		array( '%d', '%s', '%s', '%s', '%d', '%s', '%s' )
+		array( '%d', '%s', '%s', '%s', '%d', '%d', '%s', '%s' )
 	);
 
 	if ( $inserted ) {

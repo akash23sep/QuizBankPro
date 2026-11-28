@@ -50,6 +50,7 @@ function qbp_execute_database_migrations() {
 		title VARCHAR(255) NOT NULL,
 		quiz_image VARCHAR(255) DEFAULT NULL,
 		layout_style VARCHAR(50) DEFAULT 'paged' NOT NULL,
+		passing_score TINYINT(3) DEFAULT NULL,
 		is_active TINYINT(1) DEFAULT 1 NOT NULL,
 		created_at DATETIME NOT NULL,
 		modified_at DATETIME NOT NULL,
