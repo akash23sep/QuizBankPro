@@ -56,7 +56,7 @@ function qbp_render_quizzes_table_rows( $quizzes ) {
 	?>
 	<?php if ( empty( $quizzes ) ) : ?>
 		<tr>
-			<td colspan="8" class="colspanchange"><?php esc_html_e( 'No quizzes defined yet. Create your first quiz on the left.', 'quizbank-pro' ); ?></td>
+			<td colspan="8" class="colspanchange"><?php esc_html_e( 'No quizzes defined yet. Use Add New Quiz to create your first quiz.', 'quizbank-pro' ); ?></td>
 		</tr>
 	<?php else : ?>
 		<?php foreach ( $quizzes as $quiz ) : ?>
@@ -149,6 +149,19 @@ function qbp_ajax_sort_quizzes() {
 			'order'   => $sort['order'],
 		)
 	);
+}
+
+/** Redirect to the saved quiz, with a user-specific, one-time success notice. */
+function qbp_redirect_to_saved_quiz( $quiz_id, $message_type ) {
+	$token = wp_generate_uuid4();
+	$key   = 'qbp_quiz_notice_' . get_current_user_id() . '_' . $token;
+	set_transient( $key, array( 'quiz_id' => $quiz_id, 'type' => $message_type ), 5 * MINUTE_IN_SECONDS );
+	$url = add_query_arg(
+		array( 'page' => 'quizbank-pro', 'action' => 'edit', 'quiz_id' => $quiz_id, 'qbp_notice' => $token ),
+		admin_url( 'admin.php' )
+	);
+	wp_safe_redirect( $url );
+	exit;
 }
 
 function qbp_process_quiz_form() {
@@ -274,9 +287,7 @@ function qbp_process_quiz_form() {
 		);
 
 		if ( false !== $updated ) {
-			add_settings_error( 'qbp_messages', 'qbp_quiz_updated', __( 'Quiz updated successfully!', 'quizbank-pro' ), 'updated' );
-			wp_safe_redirect( admin_url( 'admin.php?page=quizbank-pro' ) );
-			exit;
+			qbp_redirect_to_saved_quiz( $target_quiz_id, 'updated' );
 		}
 
 		add_settings_error( 'qbp_messages', 'qbp_quiz_update_failed', __( 'Database update failed.', 'quizbank-pro' ), 'error' );
@@ -299,9 +310,7 @@ function qbp_process_quiz_form() {
 	);
 
 	if ( $inserted ) {
-		add_settings_error( 'qbp_messages', 'qbp_quiz_success', __( 'Quiz created successfully!', 'quizbank-pro' ), 'updated' );
-		wp_safe_redirect( admin_url( 'admin.php?page=quizbank-pro' ) );
-		exit;
+		qbp_redirect_to_saved_quiz( (int) $wpdb->insert_id, 'created' );
 	} else {
 		add_settings_error( 'qbp_messages', 'qbp_quiz_failed', __( 'Database insertion failed.', 'quizbank-pro' ), 'error' );
 	}

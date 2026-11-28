@@ -87,6 +87,11 @@ function qbp_render_quizzes_page() {
 		}
 
 		$current_quiz_id = absint( $_POST['target_quiz_id'] );
+		$mapping_quiz_id = isset( $_GET['manage_mapping'] ) ? absint( $_GET['manage_mapping'] ) : 0;
+		$quiz_exists = $current_quiz_id && $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$quizzes_table} WHERE id = %d", $current_quiz_id ) );
+		if ( ! $quiz_exists || $mapping_quiz_id !== $current_quiz_id ) {
+			wp_die( __( 'Quiz not found or assignment page does not match the submitted quiz.', 'quizbank-pro' ) );
+		}
 		
 		// Flush out the current mapping array for this quiz to prevent primary key duplications
 		$wpdb->delete( $mapping_table, array( 'quiz_id' => $current_quiz_id ), array( '%d' ) );

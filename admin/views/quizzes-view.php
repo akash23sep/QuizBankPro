@@ -36,8 +36,13 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
     $is_edit_mode = false;
     $edit_quiz    = null;
     $action       = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : '';
+    $is_mapping_page = isset( $_GET['manage_mapping'] );
+    $is_add_page = ! $is_mapping_page && 'add' === $action;
+    $is_edit_page = ! $is_mapping_page && 'edit' === $action;
+    $list_url = admin_url( 'admin.php?page=quizbank-pro' );
+    $target_title = null;
 
-    if ( isset( $_GET['quiz_id'] ) && 'edit' === $action ) {
+    if ( isset( $_GET['quiz_id'] ) && $is_edit_page ) {
         $target_quiz_id = absint( wp_unslash( $_GET['quiz_id'] ) );
         if ( $target_quiz_id ) {
             $edit_quiz = $wpdb->get_row( $wpdb->prepare( "SELECT id, title, quiz_topic_id, layout_style, quiz_image, passing_score, is_active FROM {$quizzes_table} WHERE id = %d", $target_quiz_id ) );
@@ -45,8 +50,25 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
         }
     }
 
+    if ( $is_mapping_page && $active_quiz_id ) {
+        $target_title = $wpdb->get_var( $wpdb->prepare( "SELECT title FROM {$quizzes_table} WHERE id = %d", $active_quiz_id ) );
+    }
+
+    if ( $is_edit_mode && isset( $_GET['qbp_notice'] ) && is_string( $_GET['qbp_notice'] ) ) {
+        $notice_token = sanitize_text_field( wp_unslash( $_GET['qbp_notice'] ) );
+        if ( preg_match( '/\A[a-f0-9-]{36}\z/', $notice_token ) ) {
+            $notice_key = 'qbp_quiz_notice_' . get_current_user_id() . '_' . $notice_token;
+            $notice = get_transient( $notice_key );
+            if ( is_array( $notice ) && isset( $notice['quiz_id'], $notice['type'] ) && (int) $notice['quiz_id'] === (int) $edit_quiz->id && in_array( $notice['type'], array( 'created', 'updated' ), true ) ) {
+                delete_transient( $notice_key );
+                $notice_message = 'created' === $notice['type'] ? __( 'Quiz created successfully!', 'quizbank-pro' ) : __( 'Quiz updated successfully!', 'quizbank-pro' );
+                echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $notice_message ) . '</p></div>';
+            }
+        }
+    }
+
     $submitted_quiz_form = isset( $_POST['qbp_quiz_action'] ) && (
-        ( ! $is_edit_mode && 'add_quiz' === $_POST['qbp_quiz_action'] ) ||
+        ( $is_add_page && 'add_quiz' === $_POST['qbp_quiz_action'] ) ||
         ( $is_edit_mode && 'edit_quiz' === $_POST['qbp_quiz_action'] && isset( $_POST['target_quiz_id'] ) && absint( $_POST['target_quiz_id'] ) === (int) $edit_quiz->id )
     );
     $form_title = $is_edit_mode ? $edit_quiz->title : '';
@@ -63,12 +85,12 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
     }
     ?>
 
-    <div id="col-container" class="wp-clearfix" style="margin-top: 20px;">
-        
-        <!-- LEFT COLUMN: Form Context Switching Engine -->
-        <div id="col-left" style="width: 35%; float: left;">
-            <?php if ( $active_quiz_id ) : 
-                $target_title = $wpdb->get_var( $wpdb->prepare( "SELECT title FROM {$quizzes_table} WHERE id = %d", $active_quiz_id ) );
+    <?php if ( ( $is_edit_page && ! $is_edit_mode ) || ( $is_mapping_page && ( ! $active_quiz_id || null === $target_title ) ) ) : ?>
+        <div class="notice notice-error inline"><p><?php esc_html_e( 'Quiz not found.', 'quizbank-pro' ); ?></p></div>
+        <p><a href="<?php echo esc_url( $list_url ); ?>" class="button"><?php esc_html_e( 'Back to Manage Quizzes', 'quizbank-pro' ); ?></a></p>
+    <?php elseif ( $is_mapping_page || $is_edit_page || $is_add_page ) : ?>
+        <div class="qbp-quiz-form-page">
+            <?php if ( $is_mapping_page ) :
                 $mapped_ids   = $wpdb->get_col( $wpdb->prepare( "SELECT question_id FROM {$mapping_table} WHERE quiz_id = %d ORDER BY sort_order ASC", $active_quiz_id ) );
                 $all_questions = $wpdb->get_results( "SELECT id, question_text FROM {$table_questions} WHERE is_active = 1 ORDER BY id DESC" );
                 ?>
@@ -107,8 +129,11 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
             <?php elseif ( $is_edit_mode ) : ?>
                 <div class="form-wrap">
                     <h2><?php esc_html_e( 'Edit Quiz', 'quizbank-pro' ); ?></h2>
+                    <p><strong><?php esc_html_e( 'Shortcode:', 'quizbank-pro' ); ?></strong> <code><?php echo esc_html( '[quizbank_quiz id="' . absint( $edit_quiz->id ) . '"]' ); ?></code></p>
+                    <p><a href="<?php echo esc_url( admin_url( 'admin.php?page=quizbank-pro&manage_mapping=' . absint( $edit_quiz->id ) ) ); ?>"><?php esc_html_e( 'Manage Questions Assignment', 'quizbank-pro' ); ?></a></p>
                     <?php if ( empty( $quiz_topics ) ) : ?>
                         <div class="notice notice-warning inline"><p><?php esc_html_e( 'Please create at least one Quiz Topic before editing quizzes.', 'quizbank-pro' ); ?></p></div>
+                        <p><a href="<?php echo esc_url( $list_url ); ?>" class="button"><?php esc_html_e( 'Cancel', 'quizbank-pro' ); ?></a></p>
                     <?php else : ?>
                         <form method="POST" action="" enctype="multipart/form-data">
                             <?php wp_nonce_field( 'qbp_edit_quiz_verify', 'qbp_quiz_nonce' ); ?>
@@ -163,7 +188,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                                 </div>
                                 <?php if ( ! empty( $edit_quiz->quiz_image ) ) : ?>
                                     <label class="qbp-question-image-remove">
-                                        <input type="checkbox" name="remove_quiz_image" id="remove_quiz_image" value="1">
+                                        <input type="checkbox" name="remove_quiz_image" id="remove_quiz_image" value="1" <?php checked( $submitted_quiz_form && ! empty( $_POST['remove_quiz_image'] ) ); ?>>
                                         <?php esc_html_e( 'Remove current image', 'quizbank-pro' ); ?>
                                     </label>
                                 <?php endif; ?>
@@ -171,7 +196,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                             </div>
 
                             <div style="display:flex; gap:10px; align-items:center;">
-                                <?php submit_button( __( 'Update Quiz Module', 'quizbank-pro' ), 'primary', 'submit', false ); ?>
+                                <?php submit_button( __( 'Update Quiz', 'quizbank-pro' ), 'primary', 'submit', false ); ?>
                                 <a href="<?php echo esc_url( admin_url( 'admin.php?page=quizbank-pro' ) ); ?>" class="button button-secondary"><?php esc_html_e( 'Cancel', 'quizbank-pro' ); ?></a>
                             </div>
                         </form>
@@ -182,6 +207,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                     <h2><?php esc_html_e( 'Create New Quiz', 'quizbank-pro' ); ?></h2>
                     <?php if ( empty( $quiz_topics ) ) : ?>
                         <div class="notice notice-warning inline"><p><?php esc_html_e( 'Please create at least one Quiz Topic before adding quizzes.', 'quizbank-pro' ); ?></p></div>
+                        <p><a href="<?php echo esc_url( $list_url ); ?>" class="button"><?php esc_html_e( 'Cancel', 'quizbank-pro' ); ?></a></p>
                     <?php else : ?>
                         <form method="POST" action="" enctype="multipart/form-data">
                             <?php wp_nonce_field( 'qbp_add_quiz_verify', 'qbp_quiz_nonce' ); ?>
@@ -237,19 +263,21 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                             </div>
 
 
-                            <?php submit_button( __( 'Create Quiz', 'quizbank-pro' ) ); ?>
+                            <div class="qbp-quiz-form-actions">
+                                <?php submit_button( __( 'Create Quiz', 'quizbank-pro' ), 'primary', 'submit', false ); ?>
+                                <a href="<?php echo esc_url( $list_url ); ?>" class="button button-secondary"><?php esc_html_e( 'Cancel', 'quizbank-pro' ); ?></a>
+                            </div>
                         </form>
                     <?php endif; ?>
                 </div>
             <?php endif; ?>
         </div>
-
-        <!-- RIGHT COLUMN: WP List Table Representation -->
-        <div id="col-right" style="width: 62%; float: right; overflow-x: auto;">
+    <?php else : ?>
+        <p><a href="<?php echo esc_url( admin_url( 'admin.php?page=quizbank-pro&action=add' ) ); ?>" class="button button-primary"><?php esc_html_e( 'Add New Quiz', 'quizbank-pro' ); ?></a></p>
+        <div class="qbp-quizzes-table-container">
             <table
                 id="qbp-quizzes-table"
                 class="wp-list-table widefat fixed striped table-view-list qbp-quizzes-table"
-                style="min-width: 900px;"
                 data-current-orderby="<?php echo esc_attr( $current_orderby ); ?>"
                 data-current-order="<?php echo esc_attr( $current_order ); ?>"
             >
@@ -270,6 +298,5 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                 </tbody>
             </table>
         </div>
-
-    </div>
+    <?php endif; ?>
 </div>
