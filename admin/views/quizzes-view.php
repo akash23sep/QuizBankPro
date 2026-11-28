@@ -40,7 +40,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
     if ( isset( $_GET['quiz_id'] ) && 'edit' === $action ) {
         $target_quiz_id = absint( wp_unslash( $_GET['quiz_id'] ) );
         if ( $target_quiz_id ) {
-            $edit_quiz = $wpdb->get_row( $wpdb->prepare( "SELECT id, title, quiz_topic_id, layout_style, quiz_image FROM {$quizzes_table} WHERE id = %d", $target_quiz_id ) );
+            $edit_quiz = $wpdb->get_row( $wpdb->prepare( "SELECT id, title, quiz_topic_id, layout_style, quiz_image, is_active FROM {$quizzes_table} WHERE id = %d", $target_quiz_id ) );
             $is_edit_mode = (bool) $edit_quiz;
         }
     }
@@ -116,6 +116,13 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                             </div>
 
                             <div class="form-field">
+                                <label for="quiz_is_active">
+                                    <input type="checkbox" name="is_active" id="quiz_is_active" value="1" <?php checked( (int) $edit_quiz->is_active, 1 ); ?>>
+                                    <?php esc_html_e( 'Active', 'quizbank-pro' ); ?>
+                                </label>
+                            </div>
+
+                            <div class="form-field">
                                 <label for="layout_style"><?php esc_html_e( 'Layout Engine Style', 'quizbank-pro' ); ?></label>
                                 <select name="layout_style" id="layout_style">
                                     <option value="paged" <?php selected( $edit_quiz->layout_style, 'paged' ); ?>><?php esc_html_e( 'Paged (One Question Per Screen View)', 'quizbank-pro' ); ?></option>
@@ -175,6 +182,13 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                             </div>
 
                             <div class="form-field">
+                                <label for="quiz_is_active">
+                                    <input type="checkbox" name="is_active" id="quiz_is_active" value="1" checked>
+                                    <?php esc_html_e( 'Active', 'quizbank-pro' ); ?>
+                                </label>
+                            </div>
+
+                            <div class="form-field">
                                 <label for="layout_style"><?php esc_html_e( 'Layout Engine Style', 'quizbank-pro' ); ?></label>
                                 <select name="layout_style" id="layout_style">
                                     <option value="paged"><?php esc_html_e( 'Paged (One Question Per Screen View)', 'quizbank-pro' ); ?></option>
@@ -211,12 +225,13 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
             >
                 <thead>
                     <tr>
-                        <th scope="col" class="manage-column column-id" style="width: 10%;"><?php echo $sortable_header( 'id', __( 'ID', 'quizbank-pro' ) ); ?></th>
-                        <th scope="col" class="manage-column column-image" style="width: 15%; text-align: center;"><?php esc_html_e( 'Image', 'quizbank-pro' ); ?></th>
-                        <th scope="col" class="manage-column column-title" style="width: 30%;"><?php esc_html_e( 'Quiz Title', 'quizbank-pro' ); ?></th>
-                        <th scope="col" class="manage-column column-topic" style="width: 18%;"><?php echo $sortable_header( 'topic', __( 'Topic', 'quizbank-pro' ) ); ?></th>
-                        <th scope="col" class="manage-column column-style" style="width: 17%;"><?php echo $sortable_header( 'layout_style', __( 'Layout Style', 'quizbank-pro' ) ); ?></th>
-                        <th scope="col" class="manage-column column-count" style="width: 10%; text-align: center;"><?php echo $sortable_header( 'questions', __( 'Questions', 'quizbank-pro' ) ); ?></th>
+                        <th scope="col" class="manage-column column-id" style="width: 7%;"><?php echo $sortable_header( 'id', __( 'ID', 'quizbank-pro' ) ); ?></th>
+                        <th scope="col" class="manage-column column-image" style="width: 14%; text-align: center;"><?php esc_html_e( 'Image', 'quizbank-pro' ); ?></th>
+                        <th scope="col" class="manage-column column-title" style="width: 25%;"><?php esc_html_e( 'Quiz Title', 'quizbank-pro' ); ?></th>
+                        <th scope="col" class="manage-column column-topic" style="width: 15%;"><?php echo $sortable_header( 'topic', __( 'Topic', 'quizbank-pro' ) ); ?></th>
+                        <th scope="col" class="manage-column column-active" style="width: 12%;"><?php echo $sortable_header( 'is_active', __( 'Status', 'quizbank-pro' ) ); ?></th>
+                        <th scope="col" class="manage-column column-style" style="width: 15%;"><?php echo $sortable_header( 'layout_style', __( 'Layout Style', 'quizbank-pro' ) ); ?></th>
+                        <th scope="col" class="manage-column column-count" style="width: 12%; text-align: center;"><?php echo $sortable_header( 'questions', __( 'Questions', 'quizbank-pro' ) ); ?></th>
                     </tr>
                 </thead>
                 <tbody id="qbp-quizzes-table-body">
