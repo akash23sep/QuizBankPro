@@ -27,10 +27,10 @@ function qbp_activate_plugin() {
 }
 
 function qbp_enqueue_admin_assets( $hook_suffix ) {
-	wp_enqueue_style( 'qbp-admin-css', plugin_dir_url( __FILE__ ) . 'admin/css/qbp-admin.css', array(), '1.1.1' );
+	wp_enqueue_style( 'qbp-admin-css', plugin_dir_url( __FILE__ ) . 'admin/css/qbp-admin.css', array(), '1.1.3' );
 
 	if ( in_array( $hook_suffix, array( 'toplevel_page_quizbank-pro', 'quizbank-pro_page_qbp-questions' ), true ) ) {
-		wp_enqueue_script( 'qbp-admin-js', plugin_dir_url( __FILE__ ) . 'admin/js/qbp-admin.js', array(), '1.1.0', true );
+		wp_enqueue_script( 'qbp-admin-js', plugin_dir_url( __FILE__ ) . 'admin/js/qbp-admin.js', array(), '1.1.2', true );
 		wp_localize_script(
 			'qbp-admin-js',
 			'qbpAdmin',
@@ -40,6 +40,17 @@ function qbp_enqueue_admin_assets( $hook_suffix ) {
 				'sortQuestionsErrorText'  => __( 'Could not sort questions. Please try again.', 'quizbank-pro' ),
 				'sortQuizzesNonce'        => wp_create_nonce( 'qbp_sort_quizzes' ),
 				'sortQuizzesErrorText'    => __( 'Could not sort quizzes. Please try again.', 'quizbank-pro' ),
+				'mappingNonce'            => wp_create_nonce( 'qbp_mapping_page' ),
+				'mappingErrorText'        => __( 'Could not load questions. Please try again.', 'quizbank-pro' ),
+				'mappingPageText'         => __( 'Page %1$s of %2$s (%3$s questions)', 'quizbank-pro' ),
+				'mappingAddText'          => __( 'Add', 'quizbank-pro' ),
+				'mappingRemoveText'       => __( 'Remove', 'quizbank-pro' ),
+				'mappingUpText'           => __( 'Move question %s up', 'quizbank-pro' ),
+				'mappingDownText'         => __( 'Move question %s down', 'quizbank-pro' ),
+				'mappingAddLabel'         => __( 'Add question %s', 'quizbank-pro' ),
+				'mappingRemoveLabel'      => __( 'Remove question %s', 'quizbank-pro' ),
+				'mappingInactiveText'     => __( 'Inactive', 'quizbank-pro' ),
+				'mappingUnassignedText'   => __( 'Unassigned', 'quizbank-pro' ),
 			)
 		);
 	}

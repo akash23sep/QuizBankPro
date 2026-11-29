@@ -4,6 +4,65 @@ if ( ! defined( "ABSPATH" ) ) exit;
 add_action( 'admin_init', 'qbp_process_quiz_form' );
 add_action( 'admin_init', 'qbp_process_quiz_delete' );
 add_action( 'wp_ajax_qbp_sort_quizzes', 'qbp_ajax_sort_quizzes' );
+add_action( 'wp_ajax_qbp_mapping_page', 'qbp_ajax_mapping_page' );
+
+/** Validate a JSON-encoded ordered list of unique positive question IDs. */
+function qbp_parse_mapping_ids( $json ) {
+	if ( ! is_string( $json ) || '[' !== substr( ltrim( $json ), 0, 1 ) ) {
+		return false;
+	}
+	$ids = json_decode( $json, true );
+	if ( ! is_array( $ids ) || array_values( $ids ) !== $ids ) {
+		return false;
+	}
+	$seen = array();
+	foreach ( $ids as $id ) {
+		if ( ! is_string( $id ) || ! preg_match( '/^[1-9][0-9]*$/', $id ) || (string) absint( $id ) !== $id || isset( $seen[ $id ] ) ) {
+			return false;
+		}
+		$seen[ $id ] = true;
+	}
+	return $ids;
+}
+
+/** Fetch only the visible question details for an unsaved assignment state. */
+function qbp_ajax_mapping_page() {
+	check_ajax_referer( 'qbp_mapping_page', 'nonce' );
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_send_json_error( array( 'message' => __( 'Unauthorized access.', 'quizbank-pro' ) ), 403 );
+	}
+	global $wpdb;
+	$quiz_id = isset( $_POST['quiz_id'] ) ? absint( $_POST['quiz_id'] ) : 0;
+	$ids = isset( $_POST['ids'] ) ? qbp_parse_mapping_ids( wp_unslash( $_POST['ids'] ) ) : false;
+	$column = isset( $_POST['column'] ) && is_string( $_POST['column'] ) ? sanitize_key( wp_unslash( $_POST['column'] ) ) : '';
+	$page = isset( $_POST['page_number'] ) ? max( 1, absint( $_POST['page_number'] ) ) : 1;
+	$quizzes = $wpdb->prefix . 'qbp_quizzes';
+	$questions = $wpdb->prefix . 'qbp_questions';
+	$topics = $wpdb->prefix . 'qbp_question_topics';
+	if ( false === $ids || ! in_array( $column, array( 'available', 'assigned' ), true ) || ! $quiz_id || ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$quizzes} WHERE id = %d", $quiz_id ) ) ) {
+		wp_send_json_error( array( 'message' => __( 'Invalid assignment request.', 'quizbank-pro' ) ), 400 );
+	}
+	$select = "SELECT q.id, q.question_text, q.is_active, t.question_topic_name FROM {$questions} q LEFT JOIN {$topics} t ON t.id = q.question_topic_id";
+	if ( 'available' === $column ) {
+		$exclude = $ids ? ' AND q.id NOT IN (' . implode( ',', array_map( 'absint', $ids ) ) . ')' : '';
+		$total = $wpdb->get_var( "SELECT COUNT(*) FROM {$questions} q WHERE q.is_active = 1{$exclude}" );
+		if ( ! empty( $wpdb->last_error ) ) {
+			wp_send_json_error( array( 'message' => __( 'Could not load questions.', 'quizbank-pro' ) ), 500 );
+		}
+		$total = (int) $total;
+		$page = min( $page, max( 1, (int) ceil( $total / 5 ) ) );
+		$rows = $wpdb->get_results( $wpdb->prepare( "{$select} WHERE q.is_active = 1{$exclude} ORDER BY q.id DESC LIMIT 5 OFFSET %d", ( $page - 1 ) * 5 ) );
+	} else {
+		$total = count( $ids );
+		$page = min( $page, max( 1, (int) ceil( $total / 5 ) ) );
+		$visible = array_slice( $ids, ( $page - 1 ) * 5, 5 );
+		$rows = $visible ? $wpdb->get_results( "{$select} WHERE q.id IN (" . implode( ',', array_map( 'absint', $visible ) ) . ')' ) : array();
+	}
+	if ( ! empty( $wpdb->last_error ) || ( 'assigned' === $column && count( $rows ) !== count( $visible ) ) ) {
+		wp_send_json_error( array( 'message' => __( 'Could not load questions. A question may have been deleted; reload the page.', 'quizbank-pro' ) ), 500 );
+	}
+	wp_send_json_success( array( 'rows' => $rows, 'page' => $page, 'total' => $total ) );
+}
 
 function qbp_get_quizzes_sort_args( $orderby = 'id', $order = 'desc' ) {
 	$allowed_orderby = array(

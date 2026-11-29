@@ -89,40 +89,43 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
         <div class="notice notice-error inline"><p><?php esc_html_e( 'Quiz not found.', 'quizbank-pro' ); ?></p></div>
         <p><a href="<?php echo esc_url( $list_url ); ?>" class="button"><?php esc_html_e( 'Back to Manage Quizzes', 'quizbank-pro' ); ?></a></p>
     <?php elseif ( $is_mapping_page || $is_edit_page || $is_add_page ) : ?>
-        <div class="qbp-quiz-form-page">
+        <div class="qbp-quiz-form-page<?php echo $is_mapping_page ? ' qbp-mapping-page' : ''; ?>">
             <?php if ( $is_mapping_page ) :
-                $mapped_ids   = $wpdb->get_col( $wpdb->prepare( "SELECT question_id FROM {$mapping_table} WHERE quiz_id = %d ORDER BY sort_order ASC", $active_quiz_id ) );
-                $all_questions = $wpdb->get_results( "SELECT id, question_text FROM {$table_questions} WHERE is_active = 1 ORDER BY id DESC" );
+                $mapped_ids = $wpdb->get_col( $wpdb->prepare( "SELECT question_id FROM {$mapping_table} WHERE quiz_id = %d ORDER BY sort_order ASC, question_id ASC", $active_quiz_id ) );
+                $mapping_load_failed = ! empty( $wpdb->last_error );
+                $mapped_ids = array_map( 'strval', (array) $mapped_ids );
                 ?>
-                <div class="form-wrap" style="background:#fff; border:1px solid #ccd0d4; padding:15px; border-radius:3px;">
-                    <h2><?php printf( esc_html__( 'Map Questions: %s', 'quizbank-pro' ), esc_html( $target_title ) ); ?></h2>
-                    <form method="POST" action="">
+                <div class="form-wrap qbp-mapping-form">
+                    <h2><?php printf( esc_html__( 'Manage Question Assignment: %s', 'quizbank-pro' ), esc_html( $target_title ) ); ?></h2>
+                    <?php if ( $mapping_load_failed ) : ?><div class="notice notice-error inline"><p><?php esc_html_e( 'Questions could not be loaded. Assignments cannot be saved; please try again.', 'quizbank-pro' ); ?></p></div><?php endif; ?>
+                    <form method="POST" action="" id="qbp-mapping-form" data-load-failed="<?php echo $mapping_load_failed ? '1' : '0'; ?>">
                         <?php wp_nonce_field( 'qbp_save_map_verify', 'qbp_map_nonce' ); ?>
                         <input type="hidden" name="qbp_map_action" value="save_mapping">
                         <input type="hidden" name="target_quiz_id" value="<?php echo esc_attr( $active_quiz_id ); ?>">
-                        
-                        <p class="description" style="margin-bottom:15px;"><?php esc_html_e( 'Check the boxes next to the questions you want to assign to this quiz.', 'quizbank-pro' ); ?></p>
-                        
-                        <div style="max-height: 300px; overflow-y: auto; border: 1px solid #ddd; padding: 10px; background: #fdfdfd; margin-bottom: 15px; border-radius: 3px;">
-                            <?php if ( empty( $all_questions ) ) : ?>
-                                <p><?php esc_html_e( 'No master questions exist yet.', 'quizbank-pro' ); ?></p>
-                            <?php else : ?>
-                                <?php foreach ( $all_questions as $q_row ) : 
-                                    $is_checked = in_array( (string)$q_row->id, $mapped_ids, true ) ? 'checked' : '';
-                                    ?>
-                                    <div style="margin-bottom:10px; display:flex; align-items:flex-start; gap:8px;">
-                                        <input type="checkbox" name="assigned_questions[]" value="<?php echo esc_attr( $q_row->id ); ?>" <?php echo $is_checked; ?> style="margin-top:2px;">
-                                        <label style="font-weight:normal; line-height:1.3;">
-                                            <strong>#<?php echo esc_html( $q_row->id ); ?>:</strong> <?php echo esc_html( wp_trim_words( $q_row->question_text, 10, '...' ) ); ?>
-                                        </label>
-                                    </div>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
+                        <input type="hidden" name="qbp_mapping_ready" value="0">
+                        <input type="hidden" name="qbp_mapping_revision" value="<?php echo esc_attr( hash( 'sha256', implode( ',', $mapped_ids ) ) ); ?>">
+                        <input type="hidden" name="assigned_questions_json" value="<?php echo esc_attr( wp_json_encode( $mapped_ids ) ); ?>">
+                        <p class="description"><?php esc_html_e( 'Add or remove questions, then drag assigned questions or use the arrows to change their order. Save to apply your changes.', 'quizbank-pro' ); ?></p>
+                        <p class="description"><?php esc_html_e( 'Drag questions within a page, or use the arrows to move them across pages.', 'quizbank-pro' ); ?></p>
+                        <noscript><p class="notice notice-error inline"><?php esc_html_e( 'JavaScript is required to edit assignments.', 'quizbank-pro' ); ?></p></noscript>
+                        <div id="qbp-mapping-error" class="notice notice-error inline" role="alert" hidden><p></p><p><button type="button" class="button" id="qbp-mapping-retry"><?php esc_html_e( 'Retry loading questions', 'quizbank-pro' ); ?></button></p></div>
+                        <div class="qbp-mapping-columns">
+                            <section class="qbp-mapping-column" aria-labelledby="qbp-available-heading">
+                                <h3 id="qbp-available-heading"><?php esc_html_e( 'Available Questions', 'quizbank-pro' ); ?></h3>
+                                <p class="qbp-mapping-empty" id="qbp-available-empty" hidden><?php esc_html_e( 'No available questions.', 'quizbank-pro' ); ?></p>
+                                <ul id="qbp-available-questions" class="qbp-mapping-list" aria-busy="true"></ul>
+                                <div class="qbp-mapping-pagination" data-column="available"><button type="button" class="button qbp-page-prev" disabled><?php esc_html_e( 'Previous', 'quizbank-pro' ); ?></button><span class="qbp-page-status" aria-live="polite"></span><button type="button" class="button qbp-page-next" disabled><?php esc_html_e( 'Next', 'quizbank-pro' ); ?></button></div>
+                            </section>
+                            <section class="qbp-mapping-column" aria-labelledby="qbp-assigned-heading">
+                                <h3 id="qbp-assigned-heading"><?php esc_html_e( 'Assigned Questions', 'quizbank-pro' ); ?></h3>
+                                <p class="qbp-mapping-empty" id="qbp-assigned-empty" hidden><?php esc_html_e( 'No questions assigned.', 'quizbank-pro' ); ?></p>
+                                <ul id="qbp-assigned-questions" class="qbp-mapping-list" aria-busy="true"></ul>
+                                <div class="qbp-mapping-pagination" data-column="assigned"><button type="button" class="button qbp-page-prev" disabled><?php esc_html_e( 'Previous', 'quizbank-pro' ); ?></button><span class="qbp-page-status" aria-live="polite"></span><button type="button" class="button qbp-page-next" disabled><?php esc_html_e( 'Next', 'quizbank-pro' ); ?></button></div>
+                            </section>
                         </div>
-
-                        <div style="display:flex; gap:10px; align-items:center;">
-                            <?php submit_button( __( 'Save Assignments', 'quizbank-pro' ), 'primary', 'submit', false ); ?>
-                            <a href="<?php echo esc_url( admin_url( 'admin.php?page=quizbank-pro' ) ); ?>" class="button button-secondary"><?php esc_html_e( 'Cancel', 'quizbank-pro' ); ?></a>
+                        <div class="qbp-quiz-form-actions">
+                            <button type="submit" class="button button-primary" id="qbp-save-mapping" disabled><?php esc_html_e( 'Save Assignments', 'quizbank-pro' ); ?></button>
+                            <a href="<?php echo esc_url( $list_url ); ?>" class="button button-secondary"><?php esc_html_e( 'Back to Manage Quizzes', 'quizbank-pro' ); ?></a>
                         </div>
                     </form>
                 </div>

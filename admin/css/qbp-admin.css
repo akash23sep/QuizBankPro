@@ -198,3 +198,90 @@
 	gap: 10px;
 	align-items: center;
 }
+
+.qbp-mapping-page {
+	max-width: none;
+	width: 100%;
+}
+
+.qbp-mapping-form {
+	background: #fff;
+	border: 1px solid #ccd0d4;
+	border-radius: 3px;
+	padding: 15px;
+}
+
+.qbp-mapping-columns {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+	margin: 16px 0;
+}
+
+.qbp-mapping-column {
+	min-width: 0;
+	padding: 12px;
+	border: 1px solid #dcdcde;
+	background: #f6f7f7;
+}
+
+.qbp-mapping-column h3 {
+	margin: 0 0 12px;
+}
+
+.qbp-mapping-list {
+	max-height: 480px;
+	overflow-y: auto;
+	margin: 0;
+}
+
+.qbp-mapping-question {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px;
+	margin: 0 0 8px;
+	border: 1px solid #dcdcde;
+	background: #fff;
+}
+
+.qbp-mapping-question.is-dragging {
+	opacity: 0.5;
+}
+
+.qbp-mapping-drag {
+	color: #2271b1;
+	cursor: grab;
+	flex: none;
+}
+
+.qbp-mapping-label {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.qbp-mapping-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.qbp-mapping-question [hidden],
+.qbp-mapping-empty[hidden],
+#qbp-mapping-error[hidden] {
+	display: none;
+}
+
+.qbp-mapping-pagination {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 12px;
+}
+
+@media (max-width: 782px) {
+	.qbp-mapping-columns {
+		grid-template-columns: 1fr;
+	}
+}
