@@ -146,7 +146,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
             <?php elseif ( $is_edit_mode ) : ?>
                 <div class="form-wrap">
                     <h2><?php esc_html_e( 'Edit Quiz', 'quizbank-pro' ); ?></h2>
-                    <p><strong><?php esc_html_e( 'Shortcode:', 'quizbank-pro' ); ?></strong> <code><?php echo esc_html( '[quizbank_quiz id="' . absint( $edit_quiz->id ) . '"]' ); ?></code></p>
+                    <p><strong><?php esc_html_e( 'Shortcode:', 'quizbank-pro' ); ?></strong> <code><?php echo esc_html( '[quizbankpro_quiz id="' . absint( $edit_quiz->id ) . '"]' ); ?></code></p>
                     <p><a href="<?php echo esc_url( admin_url( 'admin.php?page=quizbank-pro&manage_mapping=' . absint( $edit_quiz->id ) ) ); ?>"><?php esc_html_e( 'Manage Questions Assignment', 'quizbank-pro' ); ?></a></p>
                     <?php if ( empty( $quiz_topics ) ) : ?>
                         <div class="notice notice-warning inline"><p><?php esc_html_e( 'Please create at least one Quiz Topic before editing quizzes.', 'quizbank-pro' ); ?></p></div>

@@ -16,7 +16,7 @@ add_action( 'init', 'qbp_register_public_assets' );
 
 /** Render a quiz without printing directly from the shortcode callback. */
 function qbp_render_quiz_shortcode( $atts ) {
-	$atts = shortcode_atts( array( 'id' => '' ), $atts, 'quizbank_quiz' );
+	$atts = shortcode_atts( array( 'id' => '' ), $atts, 'quizbankpro_quiz' );
 	$id   = is_scalar( $atts['id'] ) ? trim( (string) $atts['id'] ) : '';
 	if ( ! preg_match( '/^[1-9][0-9]*$/', $id ) || false === filter_var( $id, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) ) ) {
 		return '<p class="qbp-notice">' . esc_html__( 'Sorry, this quiz is not available right now. Please check back later.', 'quizbank-pro' ) . '</p>';
@@ -35,4 +35,4 @@ function qbp_render_quiz_shortcode( $atts ) {
 	include plugin_dir_path( __FILE__ ) . 'views/quiz-view.php';
 	return ob_get_clean();
 }
-add_shortcode( 'quizbank_quiz', 'qbp_render_quiz_shortcode' );
+add_shortcode( 'quizbankpro_quiz', 'qbp_render_quiz_shortcode' );

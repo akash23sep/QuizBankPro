@@ -144,7 +144,7 @@ function qbp_render_quizzes_table_rows( $quizzes ) {
 				</td>
 				<td>
 					<div class="row-title" style="font-weight: 600; color: #2271b1; font-size:14px;"><?php echo esc_html( $quiz->title ); ?></div>
-					<div><code><?php echo esc_html( '[quizbank_quiz id="' . $quiz_id . '"]' ); ?></code></div>
+					<div><code><?php echo esc_html( '[quizbankpro_quiz id="' . $quiz_id . '"]' ); ?></code></div>
 					<div class="row-actions" style="font-size: 12px; padding: 2px 0 0 0;">
 						<span class="edit">
 							<a href="<?php echo esc_url( $edit_url ); ?>"><?php esc_html_e( 'Edit', 'quizbank-pro' ); ?></a> |
