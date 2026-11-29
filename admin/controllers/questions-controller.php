@@ -241,8 +241,8 @@ function qbp_process_question_form() {
 			add_settings_error( 'qbp_messages', 'qbp_quest_single_correct_err', __( 'You must select exactly one correct option when Multi-Select is disabled.', 'quizbank-pro' ), 'error' );
 			return;
 		}
-	} elseif ( $correct_count < 2 ) {
-		add_settings_error( 'qbp_messages', 'qbp_quest_multi_correct_err', __( 'You must select two or more correct options when Multi-Select is enabled.', 'quizbank-pro' ), 'error' );
+	} elseif ( $correct_count < 1 ) {
+		add_settings_error( 'qbp_messages', 'qbp_quest_multi_correct_err', __( 'You must select at least one correct option when Multi-Select is enabled.', 'quizbank-pro' ), 'error' );
 		return;
 	}
 

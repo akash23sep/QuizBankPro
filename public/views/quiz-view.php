@@ -39,10 +39,10 @@ $total = count( $quiz->questions );
 					<details class="qbp-question__hint"><summary><?php esc_html_e( 'Show hint', 'quizbank-pro' ); ?></summary><div><?php echo wp_kses_post( $question->question_hint ); ?></div></details>
 				<?php endif; ?>
 				<fieldset class="qbp-question__answers" aria-labelledby="<?php echo esc_attr( $question_id . ' ' . $question_id . '-instruction' ); ?>">
-					<legend id="<?php echo esc_attr( $question_id . '-instruction' ); ?>"><?php echo $question->correct_count > 1 ? esc_html__( 'Select all correct answers', 'quizbank-pro' ) : esc_html__( 'Select one answer', 'quizbank-pro' ); ?></legend>
+					<legend id="<?php echo esc_attr( $question_id . '-instruction' ); ?>"><?php echo $question->is_multiselect ? esc_html__( 'Select all correct answers', 'quizbank-pro' ) : esc_html__( 'Select one answer', 'quizbank-pro' ); ?></legend>
 					<?php foreach ( $question->answers as $answer ) : ?>
 						<label class="qbp-answer" data-correct="<?php echo esc_attr( (int) $answer->is_correct === 1 ? '1' : '0' ); ?>">
-							<input type="<?php echo $question->correct_count > 1 ? 'checkbox' : 'radio'; ?>" name="<?php echo esc_attr( $question_id ); ?>" value="<?php echo esc_attr( $answer->answer_id ); ?>">
+							<input type="<?php echo $question->is_multiselect ? 'checkbox' : 'radio'; ?>" name="<?php echo esc_attr( $question_id ); ?>" value="<?php echo esc_attr( $answer->answer_id ); ?>">
 							<span class="qbp-answer__text"><?php echo esc_html( $answer->answer_text ); ?></span>
 							<span class="qbp-answer__result qbp-answer__result--correct" hidden><?php esc_html_e( 'Correct answer', 'quizbank-pro' ); ?></span>
 							<span class="qbp-answer__result qbp-answer__result--wrong" hidden><?php esc_html_e( 'Incorrect choice', 'quizbank-pro' ); ?></span>
