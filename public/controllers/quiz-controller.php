@@ -18,7 +18,7 @@ function qbp_get_public_quiz( $quiz_id ) {
 
 	$rows = $wpdb->get_results(
 		$wpdb->prepare(
-			"SELECT q.id AS question_id, q.question_text, q.question_hint, q.question_image, q.is_multiselect,
+			"SELECT q.id AS question_id, q.question_text, q.question_explanation, q.question_hint, q.question_image, q.is_multiselect,
 			 a.id AS answer_id, a.answer_text, a.is_correct
 			 FROM {$mapping} m
 			 INNER JOIN {$questions} q ON q.id = m.question_id AND q.is_active = 1
@@ -37,6 +37,7 @@ function qbp_get_public_quiz( $quiz_id ) {
 			$grouped[ $id ] = (object) array(
 				'id'            => $id,
 				'question_text'  => $row->question_text,
+				'question_explanation' => $row->question_explanation,
 				'question_hint'  => $row->question_hint,
 				'question_image' => $row->question_image,
 				'is_multiselect' => (int) $row->is_multiselect,

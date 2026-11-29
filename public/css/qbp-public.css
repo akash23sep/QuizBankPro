@@ -42,9 +42,12 @@
 .qbp-answer.is-wrong { border-color: #d97b7b; background: #fff0f0; color: #8b2020; }
 .qbp-quiz .qbp-question__check { margin-top: 1rem; }
 .qbp-question[data-answered="1"] .qbp-answer { cursor: not-allowed; }
-.qbp-question__feedback { min-height: 1.5em; margin: 1rem 0; font-weight: 700; }
-.qbp-question__feedback.is-correct { color: #176534; }
-.qbp-question__feedback.is-wrong { color: #9c2525; }
+.qbp-question__feedback { margin: 1rem 0; }
+.qbp-question__feedback-message { min-height: 1.5em; margin: 0; font-weight: 700; }
+.qbp-question__feedback-message.is-correct { color: #176534; }
+.qbp-question__feedback-message.is-wrong { color: #9c2525; }
+.qbp-question__explanation { margin-top: .5rem; padding: .75rem 1rem; border-left: 3px solid #54a877; color: var(--qbp-ink); overflow-wrap: anywhere; }
+.qbp-question__explanation p:last-child { margin-bottom: 0; }
 .qbp-quiz__navigation { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1.5rem; }
 .qbp-quiz .qbp-button { display: inline-block; padding: .8rem 1.35rem; border: 1px solid transparent; border-radius: 10px; font: inherit; font-weight: 700; line-height: 1.2; cursor: pointer; }
 .qbp-quiz .qbp-button--primary { background: var(--qbp-primary); color: #fff; }

@@ -80,7 +80,11 @@ document.addEventListener('DOMContentLoaded', function() {
 					answer.classList.remove('is-correct', 'is-wrong');
 					answer.querySelectorAll('.qbp-answer__result').forEach(function(result) { result.hidden = true; });
 				});
-				const feedback = question.querySelector('.qbp-question__feedback');
+				const explanation = question.querySelector('.qbp-question__explanation');
+				if (explanation) {
+					explanation.hidden = true;
+				}
+				const feedback = question.querySelector('.qbp-question__feedback-message');
 				feedback.textContent = '';
 				feedback.classList.remove('is-correct', 'is-wrong');
 				question.querySelector('[data-action="check"]').disabled = true;
@@ -96,7 +100,7 @@ document.addEventListener('DOMContentLoaded', function() {
 		questions.forEach(function(question) {
 			const answers = Array.from(question.querySelectorAll('.qbp-answer'));
 			const required = Number(question.dataset.correctCount);
-			const feedback = question.querySelector('.qbp-question__feedback');
+			const feedback = question.querySelector('.qbp-question__feedback-message');
 			const check = question.querySelector('[data-action="check"]');
 			question.addEventListener('change', function(event) {
 				if (!event.target.matches('input') || question.dataset.answered === '1') {
@@ -132,6 +136,10 @@ document.addEventListener('DOMContentLoaded', function() {
 				});
 				feedback.textContent = correct ? feedback.dataset.success : feedback.dataset.error;
 				feedback.classList.add(correct ? 'is-correct' : 'is-wrong');
+				const explanation = question.querySelector('.qbp-question__explanation');
+				if (explanation) {
+					explanation.hidden = false;
+				}
 				question.querySelector('[data-action="next"]').disabled = false;
 			});
 		});

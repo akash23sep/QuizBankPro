@@ -50,7 +50,12 @@ $total = count( $quiz->questions );
 					<?php endforeach; ?>
 				</fieldset>
 				<button type="button" class="qbp-button qbp-button--primary qbp-question__check" data-action="check" disabled><?php esc_html_e( 'Check Answer', 'quizbank-pro' ); ?></button>
-				<p class="qbp-question__feedback" role="status" aria-live="polite" data-success="<?php esc_attr_e( 'Correct! Well done.', 'quizbank-pro' ); ?>" data-error="<?php esc_attr_e( 'Not quite. Review the correct answers above.', 'quizbank-pro' ); ?>"></p>
+				<div class="qbp-question__feedback">
+					<p class="qbp-question__feedback-message" role="status" aria-live="polite" data-success="<?php esc_attr_e( 'Correct! Well done.', 'quizbank-pro' ); ?>" data-error="<?php esc_attr_e( 'Not quite. Review the correct answers above.', 'quizbank-pro' ); ?>"></p>
+					<?php if ( isset( $question->question_explanation ) && '' !== trim( $question->question_explanation ) ) : ?>
+						<div class="qbp-question__explanation" hidden><?php echo wp_kses_post( $question->question_explanation ); ?></div>
+					<?php endif; ?>
+				</div>
 				<div class="qbp-quiz__navigation">
 					<button type="button" class="qbp-button qbp-button--secondary" data-action="back"<?php echo 0 === $index ? ' disabled' : ''; ?>><?php esc_html_e( 'Back', 'quizbank-pro' ); ?></button>
 					<button type="button" class="qbp-button qbp-button--primary" data-action="next" disabled><?php echo $index === $total - 1 ? esc_html__( 'Finish', 'quizbank-pro' ) : esc_html__( 'Next', 'quizbank-pro' ); ?></button>
