@@ -175,6 +175,7 @@ function qbp_process_question_form() {
 
 	$question_topic_id = isset( $_POST['question_topic_id'] ) ? absint( $_POST['question_topic_id'] ) : 0;
 	$question_text     = isset( $_POST['question_text'] ) ? wp_kses_post( wp_unslash( $_POST['question_text'] ) ) : '';
+	$question_explanation = isset( $_POST['question_explanation'] ) ? wp_kses_post( wp_unslash( $_POST['question_explanation'] ) ) : '';
 	$question_hint     = isset( $_POST['question_hint'] ) ? wp_kses_post( wp_unslash( $_POST['question_hint'] ) ) : '';
 	$is_multiselect    = isset( $_POST['is_multiselect'] ) ? 1 : 0;
 
@@ -185,6 +186,11 @@ function qbp_process_question_form() {
 
 	if ( strlen( $question_text ) > 65535 ) {
 		add_settings_error( 'qbp_messages', 'qbp_quest_text_too_long', __( 'Question text cannot exceed 65,535 bytes, including HTML markup.', 'quizbank-pro' ), 'error' );
+		return;
+	}
+
+	if ( strlen( $question_explanation ) > 65535 ) {
+		add_settings_error( 'qbp_messages', 'qbp_quest_explanation_too_long', __( 'Question explanation cannot exceed 65,535 bytes, including HTML markup.', 'quizbank-pro' ), 'error' );
 		return;
 	}
 
@@ -285,6 +291,7 @@ function qbp_process_question_form() {
 			array(
 				'question_topic_id' => $question_topic_id,
 				'question_text'     => $question_text,
+				'question_explanation' => $question_explanation,
 				'question_hint'     => $question_hint,
 				'question_image'    => $question_image_url,
 				'is_active'         => 1,
@@ -292,7 +299,7 @@ function qbp_process_question_form() {
 				'created_at'        => $current_time,
 				'modified_at'       => $current_time,
 			),
-			array( '%d', '%s', '%s', '%s', '%d', '%d', '%s', '%s' )
+			array( '%d', '%s', '%s', '%s', '%s', '%d', '%d', '%s', '%s' )
 		);
 
 		if ( ! $inserted_question ) {
@@ -307,13 +314,14 @@ function qbp_process_question_form() {
 			array(
 				'question_topic_id' => $question_topic_id,
 				'question_text'     => $question_text,
+				'question_explanation' => $question_explanation,
 				'question_hint'     => $question_hint,
 				'question_image'    => $question_image_url,
 				'is_multiselect'    => $is_multiselect,
 				'modified_at'       => $current_time,
 			),
 			array( 'id' => $question_id ),
-			array( '%d', '%s', '%s', '%s', '%d', '%s' ),
+			array( '%d', '%s', '%s', '%s', '%s', '%d', '%s' ),
 			array( '%d' )
 		);
 
@@ -392,6 +400,7 @@ function qbp_get_question_form_state() {
 		'target_question_id' => 0,
 		'question_topic_id'  => 0,
 		'question_text'      => '',
+		'question_explanation' => '',
 		'question_hint'      => '',
 		'is_multiselect'     => 0,
 		'question_image'     => '',
@@ -407,6 +416,7 @@ function qbp_get_question_form_state() {
 			$state['target_question_id'] = isset( $_POST['target_question_id'] ) ? absint( $_POST['target_question_id'] ) : 0;
 			$state['question_topic_id']  = isset( $_POST['question_topic_id'] ) ? absint( $_POST['question_topic_id'] ) : 0;
 			$state['question_text']      = isset( $_POST['question_text'] ) ? wp_unslash( $_POST['question_text'] ) : '';
+			$state['question_explanation'] = isset( $_POST['question_explanation'] ) ? wp_unslash( $_POST['question_explanation'] ) : '';
 			$state['question_hint']      = isset( $_POST['question_hint'] ) ? wp_unslash( $_POST['question_hint'] ) : '';
 			$state['is_multiselect']     = isset( $_POST['is_multiselect'] ) ? 1 : 0;
 			$state['question_image']     = isset( $_POST['current_question_image'] ) ? esc_url_raw( wp_unslash( $_POST['current_question_image'] ) ) : '';
@@ -454,6 +464,7 @@ function qbp_get_question_form_state() {
 	$state['target_question_id'] = (int) $question->id;
 	$state['question_topic_id']  = (int) $question->question_topic_id;
 	$state['question_text']      = $question->question_text;
+	$state['question_explanation'] = (string) $question->question_explanation;
 	$state['question_hint']      = $question->question_hint;
 	$state['is_multiselect']     = (int) $question->is_multiselect;
 	$state['question_image']     = (string) $question->question_image;

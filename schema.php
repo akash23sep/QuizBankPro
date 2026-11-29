@@ -62,6 +62,7 @@ function qbp_execute_database_migrations() {
 		id BIGINT(20) NOT NULL AUTO_INCREMENT,
 		question_topic_id BIGINT(20) NOT NULL,
 		question_text TEXT NOT NULL,
+		question_explanation TEXT DEFAULT NULL,
 		question_hint TEXT DEFAULT NULL,
 		question_image VARCHAR(255) DEFAULT NULL,
 		is_active TINYINT(1) DEFAULT 1 NOT NULL,

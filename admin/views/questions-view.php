@@ -7,6 +7,7 @@ $is_edit_mode       = ! empty( $form_state['is_edit_mode'] );
 $target_question_id = isset( $form_state['target_question_id'] ) ? absint( $form_state['target_question_id'] ) : 0;
 $form_topic_id      = isset( $form_state['question_topic_id'] ) ? absint( $form_state['question_topic_id'] ) : 0;
 $form_question_text = isset( $form_state['question_text'] ) ? $form_state['question_text'] : '';
+$form_question_explanation = isset( $form_state['question_explanation'] ) ? $form_state['question_explanation'] : '';
 $form_question_hint = isset( $form_state['question_hint'] ) ? $form_state['question_hint'] : '';
 $form_is_multi      = ! empty( $form_state['is_multiselect'] );
 $form_image         = isset( $form_state['question_image'] ) ? $form_state['question_image'] : '';
@@ -82,6 +83,12 @@ $sortable_header    = function( $column, $label ) use ( $current_orderby, $curre
                         <div class="form-field form-required">
                             <label for="question_text"><?php esc_html_e( 'Question', 'quizbank-pro' ); ?></label>
                             <textarea name="question_text" id="question_text" rows="3" required style="max-width:100%;"><?php echo esc_textarea( $form_question_text ); ?></textarea>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="question_explanation"><?php esc_html_e( 'Question Explanation (Optional)', 'quizbank-pro' ); ?></label>
+                            <textarea name="question_explanation" id="question_explanation" rows="3" style="max-width:100%;"><?php echo esc_textarea( $form_question_explanation ); ?></textarea>
+                            <p class="description"><?php esc_html_e( 'Add an optional explanation for this question.', 'quizbank-pro' ); ?></p>
                         </div>
 
                         <div class="form-field">
