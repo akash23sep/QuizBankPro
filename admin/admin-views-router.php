@@ -131,6 +131,8 @@ function qbp_render_questions_page() {
 	$table_question_topics    = $wpdb->prefix . 'qbp_question_topics';
 
 	$topics    = $wpdb->get_results( "SELECT id, question_topic_name FROM {$table_question_topics} WHERE is_active = 1 ORDER BY question_topic_name ASC" );
+	$filter_topics = $wpdb->get_results( "SELECT id, question_topic_name, is_active FROM {$table_question_topics} ORDER BY question_topic_name ASC, id ASC" );
+	$filter_topics_load_failed = ! empty( $wpdb->last_error );
 	$qbp_questions_sort = qbp_get_questions_sort_args();
 	$table_result       = qbp_get_questions_table_page( $qbp_questions_sort['orderby'], $qbp_questions_sort['order'] );
 	$questions          = $table_result ? $table_result['rows'] : array();

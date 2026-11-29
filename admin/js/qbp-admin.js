@@ -117,6 +117,9 @@ document.addEventListener('DOMContentLoaded', function() {
 		const next = pagination && pagination.querySelector('.qbp-table-next');
 		let currentPage = pagination ? Number(pagination.dataset.page) : 1;
 		let totalPages = pagination ? Number(pagination.dataset.pages) : 1;
+		const topicSelect = options.topicSelect || null;
+		const topicSearch = options.topicSearch || null;
+		let currentTopic = '';
 
 		function updateSortHeaders(activeColumn, activeOrder) {
 			sortButtons.forEach(button => {
@@ -141,6 +144,10 @@ document.addEventListener('DOMContentLoaded', function() {
 		function setSortLoading(isLoading) {
 			table.classList.toggle('is-loading', isLoading);
 			table.setAttribute('aria-busy', isLoading ? 'true' : 'false');
+			if (topicSelect && topicSearch) {
+				topicSelect.disabled = isLoading;
+				topicSearch.disabled = isLoading;
+			}
 			sortButtons.forEach(button => {
 				button.disabled = isLoading;
 			});
@@ -150,7 +157,7 @@ document.addEventListener('DOMContentLoaded', function() {
 			}
 		}
 
-		function loadTable(orderby, order, page) {
+		function loadTable(orderby, order, page, topic) {
 				const requestData = new URLSearchParams();
 
 				requestData.append('action', options.action);
@@ -158,6 +165,7 @@ document.addEventListener('DOMContentLoaded', function() {
 				requestData.append('orderby', orderby);
 				requestData.append('order', order);
 				if (pagination) requestData.append('page_number', page);
+				if (topicSelect && topicSearch) requestData.append('topic_id', topic);
 
 				setSortLoading(true);
 
@@ -180,6 +188,7 @@ document.addEventListener('DOMContentLoaded', function() {
 							pagination.querySelector('.qbp-table-page-status').textContent = qbpAdmin.tablePageText.replace('%1$s', currentPage).replace('%2$s', totalPages).replace('%3$s', response.data.total);
 						}
 
+						if (topicSelect && topicSearch) currentTopic = topic;
 						tableBody.innerHTML = response.data.rows;
 						updateSortHeaders(response.data.orderby || orderby, response.data.order || order);
 					})
@@ -194,13 +203,17 @@ document.addEventListener('DOMContentLoaded', function() {
 		}
 		sortButtons.forEach(button => {
 			button.addEventListener('click', function() {
-				loadTable(this.dataset.sortColumn || 'id', this.dataset.sortNextOrder || 'asc', 1);
+				loadTable(this.dataset.sortColumn || 'id', this.dataset.sortNextOrder || 'asc', 1, currentTopic);
 			});
 		});
+		if (topicSelect && topicSearch) {
+			setSortLoading(false);
+			topicSearch.addEventListener('click', () => loadTable(table.dataset.currentOrderby, table.dataset.currentOrder, 1, topicSelect.value));
+		}
 		if (pagination) {
 			setSortLoading(false);
-			prev.addEventListener('click', () => loadTable(table.dataset.currentOrderby, table.dataset.currentOrder, currentPage - 1));
-			next.addEventListener('click', () => loadTable(table.dataset.currentOrderby, table.dataset.currentOrder, currentPage + 1));
+			prev.addEventListener('click', () => loadTable(table.dataset.currentOrderby, table.dataset.currentOrder, currentPage - 1, currentTopic));
+			next.addEventListener('click', () => loadTable(table.dataset.currentOrderby, table.dataset.currentOrder, currentPage + 1, currentTopic));
 		}
 	}
 
@@ -208,7 +221,9 @@ document.addEventListener('DOMContentLoaded', function() {
 		action: 'qbp_sort_questions',
 		nonce: window.qbpAdmin ? qbpAdmin.sortQuestionsNonce : '',
 		errorText: window.qbpAdmin ? qbpAdmin.sortQuestionsErrorText : '',
-		pagination: document.querySelector('.qbp-table-pagination[data-table-type="questions"]')
+		pagination: document.querySelector('.qbp-table-pagination[data-table-type="questions"]'),
+		topicSelect: document.getElementById('qbp-questions-filter-topic'),
+		topicSearch: document.getElementById('qbp-questions-filter-search')
 	});
 
 	initSortableTable(quizzesTable, quizzesTableBody, {

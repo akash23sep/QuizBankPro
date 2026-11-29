@@ -146,6 +146,20 @@ $sortable_header    = function( $column, $label ) use ( $current_orderby, $curre
 
         <!-- RIGHT COLUMN: Questions Inventory Presentation -->
         <div id="col-right" style="width: 52%; float: right;">
+            <?php if ( $filter_topics_load_failed ) : ?>
+                <div class="notice notice-error inline"><p><?php esc_html_e( 'Question topics could not be loaded. Please reload the page.', 'quizbank-pro' ); ?></p></div>
+            <?php else : ?>
+                <div class="qbp-mapping-filter" id="qbp-questions-filter">
+                    <label for="qbp-questions-filter-topic"><?php esc_html_e( 'Question Topic', 'quizbank-pro' ); ?></label>
+                    <select id="qbp-questions-filter-topic" disabled>
+                        <option value=""><?php esc_html_e( 'All Topics', 'quizbank-pro' ); ?></option>
+                        <?php foreach ( (array) $filter_topics as $topic ) : ?>
+                            <option value="<?php echo esc_attr( $topic->id ); ?>"><?php echo esc_html( $topic->question_topic_name . ( empty( $topic->is_active ) ? ' (' . __( 'Inactive', 'quizbank-pro' ) . ')' : '' ) ); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <button type="button" class="button" id="qbp-questions-filter-search" disabled><?php esc_html_e( 'Search', 'quizbank-pro' ); ?></button>
+                </div>
+            <?php endif; ?>
             <table
                 id="qbp-questions-table"
                 class="wp-list-table widefat fixed striped table-view-list qbp-questions-table"
