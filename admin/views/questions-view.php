@@ -162,9 +162,10 @@ $sortable_header    = function( $column, $label ) use ( $current_orderby, $curre
                     </tr>
                 </thead>
                 <tbody id="qbp-questions-table-body">
-                    <?php echo function_exists( 'qbp_render_questions_table_rows' ) ? qbp_render_questions_table_rows( $questions ) : ''; ?>
+                    <?php if ( $table_load_failed ) : ?><tr><td colspan="5"><?php esc_html_e( 'Could not load questions.', 'quizbank-pro' ); ?></td></tr><?php else : echo qbp_render_questions_table_rows( $questions ); endif; ?>
                 </tbody>
             </table>
+            <?php qbp_render_table_pagination( $table_pagination, 'questions' ); ?>
         </div>
     </div>
 </div>

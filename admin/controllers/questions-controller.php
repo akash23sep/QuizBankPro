@@ -28,7 +28,7 @@ function qbp_get_questions_sort_args( $orderby = 'id', $order = 'desc' ) {
 	);
 }
 
-function qbp_get_questions_for_display( $orderby = 'id', $order = 'desc' ) {
+function qbp_get_questions_for_display( $orderby = 'id', $order = 'desc', $offset = 0 ) {
 	global $wpdb;
 
 	$sort                  = qbp_get_questions_sort_args( $orderby, $order );
@@ -37,12 +37,25 @@ function qbp_get_questions_for_display( $orderby = 'id', $order = 'desc' ) {
 	$order_sql             = strtoupper( $sort['order'] );
 	$secondary_order_sql   = 'q.id' === $sort['column'] ? '' : ', q.id DESC';
 
-	return $wpdb->get_results(
+	return $wpdb->get_results( $wpdb->prepare(
 		"SELECT q.id, q.question_text, q.question_hint, q.question_image, q.is_multiselect, t.question_topic_name
 		FROM {$table_questions} q
 		JOIN {$table_question_topics} t ON q.question_topic_id = t.id
-		ORDER BY {$sort['column']} {$order_sql}{$secondary_order_sql}"
-	);
+		ORDER BY {$sort['column']} {$order_sql}{$secondary_order_sql} LIMIT 20 OFFSET %d", $offset
+	) );
+}
+
+function qbp_get_questions_table_page( $orderby = 'id', $order = 'desc', $page = 1 ) {
+	global $wpdb;
+	$table_questions = $wpdb->prefix . 'qbp_questions';
+	$table_topics = $wpdb->prefix . 'qbp_question_topics';
+	$total = $wpdb->get_var( "SELECT COUNT(*) FROM {$table_questions} q JOIN {$table_topics} t ON q.question_topic_id = t.id" );
+	if ( $wpdb->last_error ) {
+		return false;
+	}
+	$pagination = qbp_table_pagination( $total, $page );
+	$rows = qbp_get_questions_for_display( $orderby, $order, $pagination['offset'] );
+	return $wpdb->last_error ? false : array( 'rows' => $rows, 'pagination' => $pagination );
 }
 
 function qbp_render_questions_table_rows( $questions ) {
@@ -105,14 +118,18 @@ function qbp_ajax_sort_questions() {
 	$orderby   = isset( $_POST['orderby'] ) ? sanitize_key( wp_unslash( (string) $_POST['orderby'] ) ) : 'id';
 	$order     = isset( $_POST['order'] ) ? sanitize_key( wp_unslash( (string) $_POST['order'] ) ) : 'desc';
 	$sort      = qbp_get_questions_sort_args( $orderby, $order );
-	$questions = qbp_get_questions_for_display( $sort['orderby'], $sort['order'] );
+	$page      = isset( $_POST['page_number'] ) ? absint( $_POST['page_number'] ) : 1;
+	$result    = qbp_get_questions_table_page( $sort['orderby'], $sort['order'], $page );
+	if ( false === $result ) {
+		wp_send_json_error( array( 'message' => __( 'Could not load questions.', 'quizbank-pro' ) ), 500 );
+	}
 
 	wp_send_json_success(
-		array(
-			'rows'    => qbp_render_questions_table_rows( $questions ),
+		array_merge( $result['pagination'], array(
+			'rows'    => qbp_render_questions_table_rows( $result['rows'] ),
 			'orderby' => $sort['orderby'],
 			'order'   => $sort['order'],
-		)
+		) )
 	);
 }
 
