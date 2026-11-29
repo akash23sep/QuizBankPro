@@ -229,6 +229,22 @@
 	margin: 0 0 12px;
 }
 
+.qbp-mapping-filter {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-bottom: 12px;
+}
+
+.qbp-mapping-filter label {
+	font-weight: 600;
+}
+
+.qbp-mapping-filter select {
+	max-width: 100%;
+}
+
 .qbp-mapping-list {
 	max-height: 480px;
 	overflow-y: auto;

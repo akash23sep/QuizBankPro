@@ -94,6 +94,9 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                 $mapped_ids = $wpdb->get_col( $wpdb->prepare( "SELECT question_id FROM {$mapping_table} WHERE quiz_id = %d ORDER BY sort_order ASC, question_id ASC", $active_quiz_id ) );
                 $mapping_load_failed = ! empty( $wpdb->last_error );
                 $mapped_ids = array_map( 'strval', (array) $mapped_ids );
+                $question_topics_table = $wpdb->prefix . 'qbp_question_topics';
+                $mapping_topics = $wpdb->get_results( "SELECT id, question_topic_name, is_active FROM {$question_topics_table} ORDER BY question_topic_name ASC, id ASC" );
+                $mapping_load_failed = $mapping_load_failed || ! empty( $wpdb->last_error );
                 ?>
                 <div class="form-wrap qbp-mapping-form">
                     <h2><?php printf( esc_html__( 'Manage Question Assignment: %s', 'quizbank-pro' ), esc_html( $target_title ) ); ?></h2>
@@ -107,18 +110,29 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                         <input type="hidden" name="assigned_questions_json" value="<?php echo esc_attr( wp_json_encode( $mapped_ids ) ); ?>">
                         <p class="description"><?php esc_html_e( 'Add or remove questions, then drag assigned questions or use the arrows to change their order. Save to apply your changes.', 'quizbank-pro' ); ?></p>
                         <p class="description"><?php esc_html_e( 'Drag questions within a page, or use the arrows to move them across pages.', 'quizbank-pro' ); ?></p>
+                        <p class="description"><?php esc_html_e( 'When filtering assigned questions, arrows move a question in the full quiz order, including questions hidden by the filter. Dragging moves it relative to the visible target in that full order.', 'quizbank-pro' ); ?></p>
                         <noscript><p class="notice notice-error inline"><?php esc_html_e( 'JavaScript is required to edit assignments.', 'quizbank-pro' ); ?></p></noscript>
                         <div id="qbp-mapping-error" class="notice notice-error inline" role="alert" hidden><p></p><p><button type="button" class="button" id="qbp-mapping-retry"><?php esc_html_e( 'Retry loading questions', 'quizbank-pro' ); ?></button></p></div>
                         <div class="qbp-mapping-columns">
                             <section class="qbp-mapping-column" aria-labelledby="qbp-available-heading">
                                 <h3 id="qbp-available-heading"><?php esc_html_e( 'Available Questions', 'quizbank-pro' ); ?></h3>
-                                <p class="qbp-mapping-empty" id="qbp-available-empty" hidden><?php esc_html_e( 'No available questions.', 'quizbank-pro' ); ?></p>
+                                <div class="qbp-mapping-filter" data-column="available">
+                                    <label for="qbp-available-topic"><?php esc_html_e( 'Question Topic', 'quizbank-pro' ); ?></label>
+                                    <select id="qbp-available-topic" class="qbp-mapping-topic"><option value=""><?php esc_html_e( 'All Topics', 'quizbank-pro' ); ?></option><?php foreach ( (array) $mapping_topics as $topic ) : ?><option value="<?php echo esc_attr( $topic->id ); ?>"><?php echo esc_html( $topic->question_topic_name . ( empty( $topic->is_active ) ? ' (' . __( 'Inactive', 'quizbank-pro' ) . ')' : '' ) ); ?></option><?php endforeach; ?></select>
+                                    <button type="button" class="button qbp-mapping-search"><?php esc_html_e( 'Search', 'quizbank-pro' ); ?></button>
+                                </div>
+                                <p class="qbp-mapping-empty" id="qbp-available-empty" hidden><?php esc_html_e( 'No available questions match this filter.', 'quizbank-pro' ); ?></p>
                                 <ul id="qbp-available-questions" class="qbp-mapping-list" aria-busy="true"></ul>
                                 <div class="qbp-mapping-pagination" data-column="available"><button type="button" class="button qbp-page-prev" disabled><?php esc_html_e( 'Previous', 'quizbank-pro' ); ?></button><span class="qbp-page-status" aria-live="polite"></span><button type="button" class="button qbp-page-next" disabled><?php esc_html_e( 'Next', 'quizbank-pro' ); ?></button></div>
                             </section>
                             <section class="qbp-mapping-column" aria-labelledby="qbp-assigned-heading">
                                 <h3 id="qbp-assigned-heading"><?php esc_html_e( 'Assigned Questions', 'quizbank-pro' ); ?></h3>
-                                <p class="qbp-mapping-empty" id="qbp-assigned-empty" hidden><?php esc_html_e( 'No questions assigned.', 'quizbank-pro' ); ?></p>
+                                <div class="qbp-mapping-filter" data-column="assigned">
+                                    <label for="qbp-assigned-topic"><?php esc_html_e( 'Question Topic', 'quizbank-pro' ); ?></label>
+                                    <select id="qbp-assigned-topic" class="qbp-mapping-topic"><option value=""><?php esc_html_e( 'All Topics', 'quizbank-pro' ); ?></option><?php foreach ( (array) $mapping_topics as $topic ) : ?><option value="<?php echo esc_attr( $topic->id ); ?>"><?php echo esc_html( $topic->question_topic_name . ( empty( $topic->is_active ) ? ' (' . __( 'Inactive', 'quizbank-pro' ) . ')' : '' ) ); ?></option><?php endforeach; ?></select>
+                                    <button type="button" class="button qbp-mapping-search"><?php esc_html_e( 'Search', 'quizbank-pro' ); ?></button>
+                                </div>
+                                <p class="qbp-mapping-empty" id="qbp-assigned-empty" hidden><?php esc_html_e( 'No assigned questions match this filter.', 'quizbank-pro' ); ?></p>
                                 <ul id="qbp-assigned-questions" class="qbp-mapping-list" aria-busy="true"></ul>
                                 <div class="qbp-mapping-pagination" data-column="assigned"><button type="button" class="button qbp-page-prev" disabled><?php esc_html_e( 'Previous', 'quizbank-pro' ); ?></button><span class="qbp-page-status" aria-live="polite"></span><button type="button" class="button qbp-page-next" disabled><?php esc_html_e( 'Next', 'quizbank-pro' ); ?></button></div>
                             </section>

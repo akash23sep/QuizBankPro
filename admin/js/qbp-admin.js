@@ -218,13 +218,16 @@ document.addEventListener('DOMContentLoaded', function() {
 
 		['available', 'assigned'].forEach(name => {
 			const pagination = mappingForm.querySelector('.qbp-mapping-pagination[data-column="' + name + '"]');
+			const filter = mappingForm.querySelector('.qbp-mapping-filter[data-column="' + name + '"]');
 			columns[name] = {
 				list: name === 'available' ? availableList : assignedList,
 				empty: document.getElementById('qbp-' + name + '-empty'),
 				prev: pagination.querySelector('.qbp-page-prev'),
 				next: pagination.querySelector('.qbp-page-next'),
 				status: pagination.querySelector('.qbp-page-status'),
-				page: 1, total: 0, sequence: 0, loading: false, failed: false
+				topicSelect: filter.querySelector('.qbp-mapping-topic'),
+				search: filter.querySelector('.qbp-mapping-search'),
+				topic: '', page: 1, total: 0, sequence: 0, loading: false, failed: false
 			};
 		});
 
@@ -237,6 +240,8 @@ document.addEventListener('DOMContentLoaded', function() {
 			saveButton.disabled = !valid || busy;
 			ready.value = valid && !busy ? '1' : '0';
 			Object.values(columns).forEach(column => {
+				column.topicSelect.disabled = !valid || Object.values(columns).some(item => item.loading);
+				column.search.disabled = column.topicSelect.disabled;
 				column.prev.disabled = busy || column.page <= 1;
 				column.next.disabled = busy || column.page >= Math.ceil(column.total / 5);
 				column.list.querySelectorAll('button').forEach(button => {
@@ -266,7 +271,7 @@ document.addEventListener('DOMContentLoaded', function() {
 			column.empty.hidden = data.total !== 0;
 			const pages = Math.max(1, Math.ceil(data.total / 5));
 			column.status.textContent = qbpAdmin.mappingPageText.replace('%1$s', data.page).replace('%2$s', pages).replace('%3$s', data.total);
-			const rows = name === 'assigned' ? assigned.slice((data.page - 1) * 5, data.page * 5).map(id => data.rows.find(row => String(row.id) === id)) : data.rows;
+			const rows = data.rows;
 			rows.forEach(question => {
 				const id = String(question.id);
 				const row = document.createElement('li');
@@ -305,7 +310,7 @@ document.addEventListener('DOMContentLoaded', function() {
 			column.failed = false;
 			column.list.setAttribute('aria-busy', 'true');
 			setControls();
-			const body = new URLSearchParams({ action: 'qbp_mapping_page', nonce: qbpAdmin.mappingNonce, quiz_id: quizId, column: name, page_number: String(column.page), ids: JSON.stringify(assigned) });
+			const body = new URLSearchParams({ action: 'qbp_mapping_page', nonce: qbpAdmin.mappingNonce, quiz_id: quizId, column: name, page_number: String(column.page), topic_id: column.topic, ids: JSON.stringify(assigned) });
 			try {
 				const response = await fetch(qbpAdmin.ajaxUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' }, body: body.toString() });
 				const result = await response.json();
@@ -337,6 +342,14 @@ document.addEventListener('DOMContentLoaded', function() {
 		mappingForm.addEventListener('click', function(event) {
 			const button = event.target.closest('button');
 			if (!button || button.disabled) return;
+			const filter = button.closest('.qbp-mapping-filter');
+			if (filter && button.classList.contains('qbp-mapping-search')) {
+				const name = filter.dataset.column;
+				columns[name].topic = columns[name].topicSelect.value;
+				columns[name].page = 1;
+				load(name);
+				return;
+			}
 			const pagination = button.closest('.qbp-mapping-pagination');
 			if (pagination) {
 				const name = pagination.dataset.column;
@@ -350,15 +363,15 @@ document.addEventListener('DOMContentLoaded', function() {
 			const index = assigned.indexOf(id);
 			if (button.classList.contains('qbp-mapping-add') && index === -1) {
 				assigned.push(id);
-				columns.assigned.page = Math.ceil(assigned.length / 5);
+				if (!columns.assigned.topic) columns.assigned.page = Math.ceil(assigned.length / 5);
 			} else if (button.classList.contains('qbp-mapping-remove') && index !== -1) {
 				assigned.splice(index, 1);
 			} else if (button.classList.contains('qbp-mapping-up') && index > 0) {
 				[assigned[index - 1], assigned[index]] = [assigned[index], assigned[index - 1]];
-				columns.assigned.page = Math.floor((index - 1) / 5) + 1;
+				if (!columns.assigned.topic) columns.assigned.page = Math.floor((index - 1) / 5) + 1;
 			} else if (button.classList.contains('qbp-mapping-down') && index >= 0 && index < assigned.length - 1) {
 				[assigned[index], assigned[index + 1]] = [assigned[index + 1], assigned[index]];
-				columns.assigned.page = Math.floor((index + 1) / 5) + 1;
+				if (!columns.assigned.topic) columns.assigned.page = Math.floor((index + 1) / 5) + 1;
 			} else return;
 			refresh();
 		});

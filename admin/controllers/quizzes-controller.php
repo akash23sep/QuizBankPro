@@ -36,29 +36,36 @@ function qbp_ajax_mapping_page() {
 	$ids = isset( $_POST['ids'] ) ? qbp_parse_mapping_ids( wp_unslash( $_POST['ids'] ) ) : false;
 	$column = isset( $_POST['column'] ) && is_string( $_POST['column'] ) ? sanitize_key( wp_unslash( $_POST['column'] ) ) : '';
 	$page = isset( $_POST['page_number'] ) ? max( 1, absint( $_POST['page_number'] ) ) : 1;
+	$topic_raw = isset( $_POST['topic_id'] ) && is_string( $_POST['topic_id'] ) ? wp_unslash( $_POST['topic_id'] ) : '';
+	$topic_valid = ( ! isset( $_POST['topic_id'] ) || is_string( $_POST['topic_id'] ) ) && ( '' === $topic_raw || ( preg_match( '/^[1-9][0-9]*$/', $topic_raw ) && (string) absint( $topic_raw ) === $topic_raw ) );
 	$quizzes = $wpdb->prefix . 'qbp_quizzes';
 	$questions = $wpdb->prefix . 'qbp_questions';
 	$topics = $wpdb->prefix . 'qbp_question_topics';
-	if ( false === $ids || ! in_array( $column, array( 'available', 'assigned' ), true ) || ! $quiz_id || ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$quizzes} WHERE id = %d", $quiz_id ) ) ) {
+	if ( false === $ids || ! $topic_valid || ! in_array( $column, array( 'available', 'assigned' ), true ) || ! $quiz_id || ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$quizzes} WHERE id = %d", $quiz_id ) ) ) {
 		wp_send_json_error( array( 'message' => __( 'Invalid assignment request.', 'quizbank-pro' ) ), 400 );
 	}
 	$select = "SELECT q.id, q.question_text, q.is_active, t.question_topic_name FROM {$questions} q LEFT JOIN {$topics} t ON t.id = q.question_topic_id";
+	$topic_sql = '' !== $topic_raw ? $wpdb->prepare( ' AND q.question_topic_id = %d', (int) $topic_raw ) : '';
 	if ( 'available' === $column ) {
 		$exclude = $ids ? ' AND q.id NOT IN (' . implode( ',', array_map( 'absint', $ids ) ) . ')' : '';
-		$total = $wpdb->get_var( "SELECT COUNT(*) FROM {$questions} q WHERE q.is_active = 1{$exclude}" );
+		$total = $wpdb->get_var( "SELECT COUNT(*) FROM {$questions} q WHERE q.is_active = 1{$exclude}{$topic_sql}" );
 		if ( ! empty( $wpdb->last_error ) ) {
 			wp_send_json_error( array( 'message' => __( 'Could not load questions.', 'quizbank-pro' ) ), 500 );
 		}
 		$total = (int) $total;
 		$page = min( $page, max( 1, (int) ceil( $total / 5 ) ) );
-		$rows = $wpdb->get_results( $wpdb->prepare( "{$select} WHERE q.is_active = 1{$exclude} ORDER BY q.id DESC LIMIT 5 OFFSET %d", ( $page - 1 ) * 5 ) );
+		$rows = $wpdb->get_results( $wpdb->prepare( "{$select} WHERE q.is_active = 1{$exclude}{$topic_sql} ORDER BY q.id DESC LIMIT 5 OFFSET %d", ( $page - 1 ) * 5 ) );
 	} else {
-		$total = count( $ids );
+		$id_sql = implode( ',', array_map( 'absint', $ids ) );
+		$total = $ids ? $wpdb->get_var( "SELECT COUNT(*) FROM {$questions} q WHERE q.id IN ({$id_sql}){$topic_sql}" ) : 0;
+		if ( ! empty( $wpdb->last_error ) ) {
+			wp_send_json_error( array( 'message' => __( 'Could not load questions.', 'quizbank-pro' ) ), 500 );
+		}
+		$total = (int) $total;
 		$page = min( $page, max( 1, (int) ceil( $total / 5 ) ) );
-		$visible = array_slice( $ids, ( $page - 1 ) * 5, 5 );
-		$rows = $visible ? $wpdb->get_results( "{$select} WHERE q.id IN (" . implode( ',', array_map( 'absint', $visible ) ) . ')' ) : array();
+		$rows = $ids ? $wpdb->get_results( $wpdb->prepare( "{$select} WHERE q.id IN ({$id_sql}){$topic_sql} ORDER BY FIELD(q.id, {$id_sql}) LIMIT 5 OFFSET %d", ( $page - 1 ) * 5 ) ) : array();
 	}
-	if ( ! empty( $wpdb->last_error ) || ( 'assigned' === $column && count( $rows ) !== count( $visible ) ) ) {
+	if ( ! empty( $wpdb->last_error ) ) {
 		wp_send_json_error( array( 'message' => __( 'Could not load questions. A question may have been deleted; reload the page.', 'quizbank-pro' ) ), 500 );
 	}
 	wp_send_json_success( array( 'rows' => $rows, 'page' => $page, 'total' => $total ) );
