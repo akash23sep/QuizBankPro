@@ -57,11 +57,16 @@ $total = count( $quiz->questions );
 				</div>
 			</div>
 		<?php endforeach; ?>
-		<div class="qbp-quiz__complete" hidden>
+		<div class="qbp-quiz__complete"<?php if ( null !== $quiz->passing_score ) : ?> data-passing-score="<?php echo esc_attr( $quiz->passing_score ); ?>"<?php endif; ?> data-pass-title="<?php esc_attr_e( 'Congratulations, you passed!', 'quizbank-pro' ); ?>" data-pass-message="<?php esc_attr_e( 'Great work! Your effort has paid off.', 'quizbank-pro' ); ?>" data-fail-title="<?php esc_attr_e( 'Keep going!', 'quizbank-pro' ); ?>" data-fail-message="<?php esc_attr_e( 'Every attempt is a step forward. Review your answers and try again—you can do it!', 'quizbank-pro' ); ?>" data-score-format="<?php esc_attr_e( 'Your score: %1$s%% (%2$s of %3$s correct).', 'quizbank-pro' ); ?>" hidden>
 			<div class="qbp-quiz__complete-icon" aria-hidden="true">&#10003;</div>
 			<h3 tabindex="-1"><?php esc_html_e( 'Thank you for taking the quiz!', 'quizbank-pro' ); ?></h3>
-			<p><?php esc_html_e( 'You have reached the end of this quiz.', 'quizbank-pro' ); ?></p>
-			<button type="button" class="qbp-button qbp-button--secondary" data-action="back"><?php esc_html_e( 'Back to last question', 'quizbank-pro' ); ?></button>
+			<p class="qbp-quiz__score" hidden></p>
+			<p class="qbp-quiz__complete-message"><?php esc_html_e( 'You have reached the end of this quiz.', 'quizbank-pro' ); ?></p>
+			<div class="qbp-quiz__complete-actions">
+				<button type="button" class="qbp-button qbp-button--primary" data-action="retake"><?php esc_html_e( 'Retake Quiz', 'quizbank-pro' ); ?></button>
+				<button type="button" class="qbp-button qbp-button--secondary" data-action="review"><?php esc_html_e( 'Review Quiz', 'quizbank-pro' ); ?></button>
+				<button type="button" class="qbp-button qbp-button--secondary" data-action="back"><?php esc_html_e( 'Back to last question', 'quizbank-pro' ); ?></button>
+			</div>
 		</div>
 	</div>
 </section>

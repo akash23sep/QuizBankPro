@@ -11,8 +11,8 @@ function qbp_get_public_quiz( $quiz_id ) {
 	$questions = $wpdb->prefix . 'qbp_questions';
 	$answers   = $wpdb->prefix . 'qbp_answers';
 
-	$quiz = $wpdb->get_row( $wpdb->prepare( "SELECT id, title, quiz_image FROM {$quizzes} WHERE id = %d", $quiz_id ) );
-	if ( ! $quiz ) {
+	$quiz = $wpdb->get_row( $wpdb->prepare( "SELECT id, title, quiz_image, passing_score, is_active FROM {$quizzes} WHERE id = %d", $quiz_id ) );
+	if ( ! $quiz || 1 !== (int) $quiz->is_active ) {
 		return null;
 	}
 
