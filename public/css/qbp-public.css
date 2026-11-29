@@ -19,9 +19,9 @@
 .qbp-quiz__eyebrow { color: var(--qbp-primary); font-size: .75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .qbp-quiz__cover { width: 76px; height: 76px; object-fit: cover; border-radius: 14px; }
 .qbp-question__progress { display: flex; justify-content: space-between; color: var(--qbp-muted); font-size: .875rem; font-weight: 600; }
-.qbp-question__progress-track { display: flex; align-items: center; gap: 2px; min-height: 14px; margin: .65rem 0 1.75rem; padding: 1px 0; overflow-x: auto; overflow-y: hidden; }
-.qbp-question__progress-segment { flex: 1 0 8px; height: 7px; border-radius: 99px; background: #d8e1ef; }
-.qbp-question__progress-segment.is-current { height: 12px; background: #e7a923; }
+.qbp-question__progress-track { display: flex; align-items: center; min-height: 14px; margin: .65rem 0 1.75rem; padding: 1px 0; overflow-x: auto; overflow-y: hidden; }
+.qbp-question__progress-segment { flex: 1 0 8px; height: 12px; background: #d8e1ef; }
+.qbp-question__progress-segment.is-current { background: #e7a923; box-shadow: inset 0 -3px 0 #e7a923; }
 .qbp-question__progress-segment.is-correct { background: #54a877; }
 .qbp-question__progress-segment.is-wrong { background: #d97b7b; }
 .qbp-question__progress-text { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
