@@ -21,7 +21,12 @@ $total = count( $quiz->questions );
 			<?php $question_id = $instance_id . '-question-' . $question->id; ?>
 			<div class="qbp-question" data-correct-count="<?php echo esc_attr( $question->correct_count ); ?>"<?php echo 0 === $index ? '' : ' hidden'; ?>>
 				<div class="qbp-question__progress">
-					<span><?php printf( esc_html__( 'Question %1$d of %2$d', 'quizbank-pro' ), $index + 1, $total ); ?></span>
+					<div class="qbp-question__progress-info">
+						<span><?php printf( esc_html__( 'Question %1$d of %2$d', 'quizbank-pro' ), $index + 1, $total ); ?></span>
+						<?php if ( isset( $question->question_topic_name ) && '' !== trim( $question->question_topic_name ) ) : ?>
+							<span class="qbp-question__topic"><?php echo esc_html( $question->question_topic_name ); ?></span>
+						<?php endif; ?>
+					</div>
 					<span class="qbp-question__progress-value">0%</span>
 				</div>
 				<?php if ( 0 === $index ) : ?>
