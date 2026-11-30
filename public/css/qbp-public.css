@@ -37,7 +37,7 @@
 .qbp-question__hint-icon { flex: 0 0 auto; width: 1.2em; height: 1.2em; }
 .qbp-question__answers { display: grid; gap: .7rem; min-width: 0; margin: 0; padding: 0; border: 0; }
 .qbp-question__answers legend { margin-bottom: .8rem; padding: 0; color: var(--qbp-muted); font-size: .9rem; }
-.qbp-quiz .qbp-answer { display: flex; align-items: center; gap: .8rem; margin: 0; padding: 1rem; border: 1px solid #d8e1ef; border-radius: 12px; background: #f9fbff; color: var(--qbp-ink); cursor: pointer; font-size: var(--qbp-font-size); line-height: 1.4; }
+.qbp-quiz .qbp-answer { display: flex; align-items: center; gap: .8rem; min-height: 44px; margin: 0; padding: .65rem .85rem; border: 1px solid #d8e1ef; border-radius: 12px; background: #f9fbff; color: var(--qbp-ink); cursor: pointer; font-size: var(--qbp-font-size); line-height: 1.4; }
 .qbp-answer:hover { border-color: #8aa0e9; }
 .qbp-answer:focus-within { outline: 3px solid #91a5f2; outline-offset: 2px; }
 .qbp-answer input { flex: 0 0 auto; width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--qbp-primary); }
