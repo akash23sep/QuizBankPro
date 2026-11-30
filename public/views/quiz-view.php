@@ -5,29 +5,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 $total = count( $quiz->questions );
 ?>
-<section class="qbp-quiz" aria-labelledby="<?php echo esc_attr( $instance_id . '-title' ); ?>">
-	<header class="qbp-quiz__header">
-		<div>
-			<span class="qbp-quiz__eyebrow"><?php esc_html_e( 'Practice quiz', 'quizbank-pro' ); ?></span>
-			<h2 id="<?php echo esc_attr( $instance_id . '-title' ); ?>"><?php echo esc_html( $quiz->title ); ?></h2>
-		</div>
-		<?php if ( ! empty( $quiz->quiz_image ) ) : ?>
-			<img class="qbp-quiz__cover" src="<?php echo esc_url( $quiz->quiz_image ); ?>" alt="" loading="lazy">
-		<?php endif; ?>
-	</header>
+<section class="qbp-quiz" aria-label="<?php echo esc_attr( $quiz->title ); ?>">
 	<noscript><p class="qbp-quiz__notice"><?php esc_html_e( 'Please enable JavaScript to take this quiz.', 'quizbank-pro' ); ?></p></noscript>
 	<div class="qbp-quiz__body" hidden>
 		<?php foreach ( $quiz->questions as $index => $question ) : ?>
 			<?php $question_id = $instance_id . '-question-' . $question->id; ?>
 			<div class="qbp-question" data-correct-count="<?php echo esc_attr( $question->correct_count ); ?>"<?php echo 0 === $index ? '' : ' hidden'; ?>>
 				<div class="qbp-question__progress">
-					<div class="qbp-question__progress-info">
-						<span><?php printf( esc_html__( 'Question %1$d of %2$d', 'quizbank-pro' ), $index + 1, $total ); ?></span>
-						<?php if ( isset( $question->question_topic_name ) && '' !== trim( $question->question_topic_name ) ) : ?>
-							<span class="qbp-question__topic"><?php echo esc_html( $question->question_topic_name ); ?></span>
-						<?php endif; ?>
-					</div>
-					<span class="qbp-question__progress-value">0%</span>
+					<span><?php printf( esc_html__( 'Question %1$d of %2$d', 'quizbank-pro' ), $index + 1, $total ); ?> (<span class="qbp-question__progress-value">0%</span>)</span>
 				</div>
 				<?php if ( 0 === $index ) : ?>
 					<div class="qbp-question__progress-track" role="list" aria-label="<?php esc_attr_e( 'Question results', 'quizbank-pro' ); ?>" data-unanswered="<?php esc_attr_e( 'Unanswered.', 'quizbank-pro' ); ?>" data-correct="<?php esc_attr_e( 'Correct.', 'quizbank-pro' ); ?>" data-wrong="<?php esc_attr_e( 'Incorrect.', 'quizbank-pro' ); ?>" data-current="<?php esc_attr_e( 'Current question.', 'quizbank-pro' ); ?>">
@@ -36,12 +21,12 @@ $total = count( $quiz->questions );
 						<?php endforeach; ?>
 					</div>
 				<?php endif; ?>
-				<div class="qbp-question__heading" id="<?php echo esc_attr( $question_id ); ?>" tabindex="-1"><?php echo wp_kses_post( $question->question_text ); ?></div>
 				<?php if ( ! empty( $question->question_image ) ) : ?>
 					<img class="qbp-question__image" src="<?php echo esc_url( $question->question_image ); ?>" alt="<?php esc_attr_e( 'Question illustration', 'quizbank-pro' ); ?>" loading="lazy">
 				<?php endif; ?>
-				<?php if ( ! empty( $question->question_hint ) ) : ?>
-					<details class="qbp-question__hint"><summary><?php esc_html_e( 'Show hint', 'quizbank-pro' ); ?></summary><div><?php echo wp_kses_post( $question->question_hint ); ?></div></details>
+				<div class="qbp-question__heading" id="<?php echo esc_attr( $question_id ); ?>" tabindex="-1"><?php echo wp_kses_post( $question->question_text ); ?></div>
+				<?php if ( isset( $question->question_topic_name ) && '' !== trim( $question->question_topic_name ) ) : ?>
+					<div class="qbp-question__topic-row"><span class="qbp-question__topic"><?php echo esc_html( $question->question_topic_name ); ?></span></div>
 				<?php endif; ?>
 				<fieldset class="qbp-question__answers" aria-labelledby="<?php echo esc_attr( $question_id . ' ' . $question_id . '-instruction' ); ?>">
 					<legend id="<?php echo esc_attr( $question_id . '-instruction' ); ?>"><?php echo $question->is_multiselect ? esc_html__( 'Select all correct answers', 'quizbank-pro' ) : esc_html__( 'Select one answer', 'quizbank-pro' ); ?></legend>
@@ -54,7 +39,9 @@ $total = count( $quiz->questions );
 						</label>
 					<?php endforeach; ?>
 				</fieldset>
-				<button type="button" class="qbp-button qbp-button--primary qbp-question__check" data-action="check" disabled><?php esc_html_e( 'Check Answer', 'quizbank-pro' ); ?></button>
+				<?php if ( ! empty( $question->question_hint ) ) : ?>
+					<details class="qbp-question__hint"><summary><svg class="qbp-question__hint-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6m-5 3h4M8.5 14.5a6.5 6.5 0 1 1 7 0c-.9.6-1.5 1.4-1.5 2.5h-4c0-1.1-.6-1.9-1.5-2.5Z"/></svg><?php esc_html_e( 'Show hint', 'quizbank-pro' ); ?></summary><div><?php echo wp_kses_post( $question->question_hint ); ?></div></details>
+				<?php endif; ?>
 				<div class="qbp-question__feedback">
 					<p class="qbp-question__feedback-message" role="status" aria-live="polite" data-success="<?php esc_attr_e( 'Correct! Well done.', 'quizbank-pro' ); ?>" data-error="<?php esc_attr_e( 'Not quite. Review the correct answers above.', 'quizbank-pro' ); ?>"></p>
 					<?php if ( isset( $question->question_explanation ) && '' !== trim( $question->question_explanation ) ) : ?>
@@ -63,6 +50,7 @@ $total = count( $quiz->questions );
 				</div>
 				<div class="qbp-quiz__navigation">
 					<button type="button" class="qbp-button qbp-button--secondary" data-action="back"<?php echo 0 === $index ? ' disabled' : ''; ?>><?php esc_html_e( 'Back', 'quizbank-pro' ); ?></button>
+					<button type="button" class="qbp-button qbp-button--primary qbp-question__check" data-action="check" disabled><?php esc_html_e( 'Check Answer', 'quizbank-pro' ); ?></button>
 					<button type="button" class="qbp-button qbp-button--primary" data-action="next" disabled><?php echo $index === $total - 1 ? esc_html__( 'Finish', 'quizbank-pro' ) : esc_html__( 'Next', 'quizbank-pro' ); ?></button>
 				</div>
 			</div>

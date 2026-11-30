@@ -60,12 +60,18 @@ document.addEventListener('DOMContentLoaded', function() {
 				score.hidden = false;
 			}
 			if (index < questions.length) {
-				questions[index].insertBefore(track, questions[index].querySelector('.qbp-question__heading'));
+				const image = questions[index].querySelector('.qbp-question__image');
+				questions[index].insertBefore(track, image || questions[index].querySelector('.qbp-question__heading'));
 			}
 			updateProgress();
 			const target = index === questions.length ? complete.querySelector('h3') : questions[index].querySelector('.qbp-question__heading');
 			if (target) {
-				target.focus();
+				if (index < questions.length && questions[index].querySelector('.qbp-question__image')) {
+					track.scrollIntoView({ block: 'start' });
+					target.focus({ preventScroll: true });
+				} else {
+					target.focus();
+				}
 			}
 		}
 
