@@ -40,12 +40,15 @@ $total = count( $quiz->questions );
 					<?php endforeach; ?>
 				</fieldset>
 				<?php if ( ! empty( $question->question_hint ) ) : ?>
-					<details class="qbp-question__hint"><summary><svg class="qbp-question__hint-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6m-5 3h4M8.5 14.5a6.5 6.5 0 1 1 7 0c-.9.6-1.5 1.4-1.5 2.5h-4c0-1.1-.6-1.9-1.5-2.5Z"/></svg><?php esc_html_e( 'Show hint', 'quizbank-pro' ); ?></summary><div><?php echo wp_kses_post( $question->question_hint ); ?></div></details>
+					<details class="qbp-question__hint"><summary><svg class="qbp-question__hint-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6m-5 3h4M8.5 14.5a6.5 6.5 0 1 1 7 0c-.9.6-1.5 1.4-1.5 2.5h-4c0-1.1-.6-1.9-1.5-2.5Z"/></svg><span class="qbp-question__hint-show"><?php esc_html_e( 'Show hint', 'quizbank-pro' ); ?></span><span class="qbp-question__hint-hide"><?php esc_html_e( 'Hide hint', 'quizbank-pro' ); ?></span></summary><div class="qbp-question__hint-content"><?php echo wp_kses_post( $question->question_hint ); ?></div></details>
 				<?php endif; ?>
 				<div class="qbp-question__feedback">
 					<p class="qbp-question__feedback-message" role="status" aria-live="polite" data-success="<?php esc_attr_e( 'Correct! Well done.', 'quizbank-pro' ); ?>" data-error="<?php esc_attr_e( 'Not quite. Review the correct answers above.', 'quizbank-pro' ); ?>"></p>
 					<?php if ( isset( $question->question_explanation ) && '' !== trim( $question->question_explanation ) ) : ?>
-						<div class="qbp-question__explanation" hidden><?php echo wp_kses_post( $question->question_explanation ); ?></div>
+						<div class="qbp-question__explanation" hidden>
+							<div class="qbp-question__explanation-title"><svg class="qbp-question__explanation-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><?php esc_html_e( 'Explanation', 'quizbank-pro' ); ?></div>
+							<div class="qbp-question__explanation-content"><?php echo wp_kses_post( $question->question_explanation ); ?></div>
+						</div>
 					<?php endif; ?>
 				</div>
 				<div class="qbp-quiz__navigation">

@@ -9,7 +9,7 @@ require_once plugin_dir_path( __FILE__ ) . 'controllers/quiz-controller.php';
 /** Register assets before shortcode rendering in both block and classic themes. */
 function qbp_register_public_assets() {
 	$base_url = plugin_dir_url( __FILE__ );
-	wp_register_style( 'qbp-public', $base_url . 'css/qbp-public.css', array(), '1.1.14' );
+	wp_register_style( 'qbp-public', $base_url . 'css/qbp-public.css', array(), '1.1.16' );
 	wp_register_script( 'qbp-public', $base_url . 'js/qbp-public.js', array(), '1.1.7', true );
 }
 add_action( 'init', 'qbp_register_public_assets' );
