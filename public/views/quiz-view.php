@@ -91,7 +91,7 @@ $quiz_fingerprint = hash( 'sha256', wp_json_encode( array( $quiz->title, $quiz->
 			<p class="qbp-quiz__complete-message"><?php esc_html_e( 'You have reached the end of this quiz.', 'quizbank-pro' ); ?></p>
 			<div class="qbp-quiz__complete-actions">
 				<button type="button" class="qbp-button qbp-button--primary" data-action="retake"><?php esc_html_e( 'Retake Quiz', 'quizbank-pro' ); ?></button>
-				<button type="button" class="qbp-button qbp-button--secondary" data-action="review"><?php esc_html_e( 'Review Quiz', 'quizbank-pro' ); ?></button>
+				<button type="button" class="qbp-button qbp-button--secondary" data-action="review"><?php esc_html_e( 'Review Your Answers', 'quizbank-pro' ); ?></button>
 				<button type="button" class="qbp-button qbp-button--secondary" data-action="back"><?php esc_html_e( 'Back to last question', 'quizbank-pro' ); ?></button>
 			</div>
 		</div>
