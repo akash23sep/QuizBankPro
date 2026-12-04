@@ -5,8 +5,15 @@ document.addEventListener('DOMContentLoaded', function() {
 		const questions = Array.from(body.querySelectorAll('.qbp-question'));
 		const complete = body.querySelector('.qbp-quiz__complete');
 		const track = body.querySelector('.qbp-question__progress-track');
-		if (!questions.length || !complete || !track) { return; }
+		const progressWrap = body.querySelector('.qbp-progress-wrap');
+		const restart = body.querySelector('[data-action="restart"]');
+		const dialog = body.querySelector('.qbp-restart-dialog');
+		if (!questions.length || !complete || !track || !progressWrap || !restart || !dialog) { return; }
+		const progressLabels = questions.map(function(question) { return question.querySelector('.qbp-question__progress'); });
+		const progressActions = progressWrap.querySelector('.qbp-progress-wrap__actions');
 		const segments = Array.from(track.querySelectorAll('.qbp-question__progress-segment'));
+		const completeTitle = complete.querySelector('h3').textContent;
+		const completeMessage = complete.querySelector('.qbp-quiz__complete-message').textContent;
 		const storageKey = 'qbp_progress_u' + (quiz.dataset.userId || '0') + '_q' + (quiz.dataset.quizId || window.location.pathname);
 		const versionKey = storageKey + '_version';
 		const fingerprint = quiz.dataset.quizFingerprint;
@@ -49,9 +56,10 @@ document.addEventListener('DOMContentLoaded', function() {
 		}
 
 		function updateProgress() {
+			restart.disabled = !hasProgress && current === 0 && !body.querySelector('.qbp-answer input:checked');
 			const answered = questions.filter(function(question) { return question.dataset.answered === '1'; }).length;
 			const percent = Math.floor(answered * 100 / questions.length);
-			questions.forEach(function(question) { question.querySelector('.qbp-question__progress-value').textContent = percent + '%'; });
+			progressLabels.forEach(function(label) { if (label) { label.querySelector('.qbp-question__progress-value').textContent = percent + '%'; } });
 			segments.forEach(function(segment, index) {
 				const result = questions[index].dataset.result;
 				segment.classList.toggle('is-correct', result === 'correct');
@@ -71,8 +79,12 @@ document.addEventListener('DOMContentLoaded', function() {
 			}
 		}
 		function show(index, focusHeading) {
+			progressLabels.forEach(function(label, questionIndex) {
+				if (label && label.parentNode === progressActions) { questions[questionIndex].insertBefore(label, questions[questionIndex].firstChild); }
+			});
 			questions.forEach(function(question, questionIndex) { question.hidden = questionIndex !== index; });
 			complete.hidden = index !== questions.length;
+			progressWrap.hidden = index === questions.length;
 			current = index;
 			if (index === questions.length && complete.hasAttribute('data-passing-score')) {
 				const correct = questions.filter(function(question) { return question.dataset.result === 'correct'; }).length;
@@ -91,9 +103,10 @@ document.addEventListener('DOMContentLoaded', function() {
 				score.hidden = false;
 			}
 			if (index < questions.length) {
+				if (progressLabels[index]) { progressActions.insertBefore(progressLabels[index], restart); }
 				const image = questions[index].querySelector('.qbp-question__image');
-				questions[index].insertBefore(track, image || questions[index].querySelector('.qbp-question__heading'));
-			}
+				questions[index].insertBefore(progressWrap, image || questions[index].querySelector('.qbp-question__heading'));
+			} else { body.insertBefore(progressWrap, complete); }
 			updateProgress();
 			if (focusHeading) {
 				const target = index === questions.length ? complete.querySelector('h3') : questions[index].querySelector('.qbp-question__heading');
@@ -126,6 +139,23 @@ document.addEventListener('DOMContentLoaded', function() {
 				const hint = question.querySelector('.qbp-question__hint');
 				if (hint) { hint.open = false; }
 			});
+			const score = complete.querySelector('.qbp-quiz__score');
+			score.textContent = '';
+			score.hidden = true;
+			const icon = complete.querySelector('.qbp-quiz__complete-icon');
+			icon.textContent = '\u2713';
+			icon.classList.remove('is-failed');
+			complete.querySelector('h3').textContent = completeTitle;
+			complete.querySelector('.qbp-quiz__complete-message').textContent = completeMessage;
+		}
+		function resetQuiz(focusHeading, clearStorage) {
+			clearQuestions();
+			hasProgress = false;
+			show(0, focusHeading);
+			if (clearStorage && !versionConflict && (!readStorage(versionKey) || readStorage(versionKey) === fingerprint)) {
+				removeStorage(storageKey);
+				notify(storageKey, null);
+			}
 		}
 		function evaluate(question) {
 			const answers = Array.from(question.querySelectorAll('.qbp-answer'));
@@ -154,7 +184,7 @@ document.addEventListener('DOMContentLoaded', function() {
 			question.querySelector('[data-action="next"]').disabled = false;
 			return true;
 		}
-		function applyProgress(saved) {
+		function applyProgress(saved, focusHeading) {
 			clearQuestions();
 			questions.forEach(function(question) {
 				const answer = Object.prototype.hasOwnProperty.call(saved.answers, question.dataset.questionId) ? saved.answers[question.dataset.questionId] : null;
@@ -171,10 +201,11 @@ document.addEventListener('DOMContentLoaded', function() {
 			if (index < 0) { index = Math.max(0, Math.min(saved.currentIndex, questions.length - 1)); }
 			if (saved.isCompleted) { index = unanswered < 0 ? questions.length : unanswered; }
 			hasProgress = true;
-			show(index, false);
+			show(index, focusHeading);
 		}
 		function saveProgress() {
 			hasProgress = true;
+			updateProgress();
 			if (versionConflict || !fingerprint) { return; }
 			const activeVersion = readStorage(versionKey);
 			if (activeVersion && activeVersion !== fingerprint) { versionConflict = true; return; }
@@ -194,21 +225,30 @@ document.addEventListener('DOMContentLoaded', function() {
 		}
 		function receiveChange(key, raw) {
 			if (key === versionKey) {
-				if (raw && raw !== fingerprint) { versionConflict = true; }
+				if (raw && raw !== fingerprint) {
+					versionConflict = true;
+					if (dialog.open) { dialog.close(); show(current, true); }
+				}
 				return;
 			}
 			if (key !== storageKey && key !== null) { return; }
 			if (versionConflict) { return; }
 			if (raw === null) {
-				clearQuestions();
-				hasProgress = false;
-				show(0, false);
+				const wasOpen = dialog.open;
+				if (wasOpen) { dialog.close(); }
+				resetQuiz(wasOpen, false);
 				return;
 			}
 			const saved = parseProgress(raw);
 			if (!saved || Date.now() - saved.updatedAt > maxAge) { return; }
-			if (saved.fingerprint !== fingerprint) { versionConflict = true; return; }
-			applyProgress(saved);
+			if (saved.fingerprint !== fingerprint) {
+				versionConflict = true;
+				if (dialog.open) { dialog.close(); show(current, true); }
+				return;
+			}
+			const wasOpen = dialog.open;
+			if (wasOpen) { dialog.close(); }
+			applyProgress(saved, wasOpen);
 		}
 		window.addEventListener('storage', function(event) {
 			// Events may be queued behind newer writes; apply the current value.
@@ -221,6 +261,11 @@ document.addEventListener('DOMContentLoaded', function() {
 		});
 		document.addEventListener('visibilitychange', function() {
 			if (document.visibilityState === 'hidden' && hasProgress) { saveProgress(); }
+		});
+		dialog.addEventListener('click', function(event) {
+			if (event.target !== dialog) { return; }
+			const bounds = dialog.getBoundingClientRect();
+			if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) { dialog.close(); }
 		});
 		questions.forEach(function(question) {
 			const check = question.querySelector('[data-action="check"]');
@@ -236,14 +281,16 @@ document.addEventListener('DOMContentLoaded', function() {
 		body.addEventListener('click', function(event) {
 			const button = event.target.closest('button[data-action]');
 			if (!button || !body.contains(button)) { return; }
-			if (button.dataset.action === 'retake' && current === questions.length) {
-				clearQuestions();
-				hasProgress = false;
-				show(0, true);
-				if (!versionConflict && (!readStorage(versionKey) || readStorage(versionKey) === fingerprint)) {
-					removeStorage(storageKey);
-					notify(storageKey, null);
-				}
+			if (button.dataset.action === 'restart' && !restart.disabled) {
+				if (typeof dialog.showModal === 'function') { dialog.showModal(); }
+				else if (window.confirm(dialog.querySelector('p').textContent)) { resetQuiz(true, true); }
+			} else if (button.dataset.action === 'cancel-restart' && dialog.open) {
+				dialog.close();
+			} else if (button.dataset.action === 'confirm-restart' && dialog.open) {
+				dialog.close();
+				resetQuiz(true, true);
+			} else if (button.dataset.action === 'retake' && current === questions.length) {
+				resetQuiz(true, true);
 			} else if (button.dataset.action === 'review' && current === questions.length) {
 				show(0, true); saveProgress();
 			} else if (button.dataset.action === 'back' && current > 0) {
@@ -269,7 +316,7 @@ document.addEventListener('DOMContentLoaded', function() {
 				} else { applyProgress(saved); }
 			}
 		}
-		if (!hasProgress) { updateProgress(); }
+		if (!hasProgress) { show(0, false); }
 	}
 	document.querySelectorAll('.qbp-quiz').forEach(initQuiz);
 });

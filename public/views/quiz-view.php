@@ -36,10 +36,15 @@ $quiz_fingerprint = hash( 'sha256', wp_json_encode( array( $quiz->title, $quiz->
 					<span><?php printf( esc_html__( 'Question %1$d of %2$d', 'quizbank-pro' ), $index + 1, $total ); ?> (<span class="qbp-question__progress-value">0%</span>)</span>
 				</div>
 				<?php if ( 0 === $index ) : ?>
-					<div class="qbp-question__progress-track" role="list" aria-label="<?php esc_attr_e( 'Question results', 'quizbank-pro' ); ?>" data-unanswered="<?php esc_attr_e( 'Unanswered.', 'quizbank-pro' ); ?>" data-correct="<?php esc_attr_e( 'Correct.', 'quizbank-pro' ); ?>" data-wrong="<?php esc_attr_e( 'Incorrect.', 'quizbank-pro' ); ?>" data-current="<?php esc_attr_e( 'Current question.', 'quizbank-pro' ); ?>">
-						<?php foreach ( $quiz->questions as $segment_index => $segment_question ) : ?>
-							<span class="qbp-question__progress-segment<?php echo 0 === $segment_index ? ' is-current' : ''; ?>" role="listitem"><span class="qbp-question__progress-text"><?php printf( esc_html__( 'Question %d:', 'quizbank-pro' ), $segment_index + 1 ); ?> <span class="qbp-question__progress-status"><?php esc_html_e( 'Unanswered.', 'quizbank-pro' ); ?></span> <span class="qbp-question__progress-current"><?php echo 0 === $segment_index ? esc_html__( 'Current question.', 'quizbank-pro' ) : ''; ?></span></span></span>
-						<?php endforeach; ?>
+					<div class="qbp-progress-wrap">
+						<div class="qbp-progress-wrap__actions">
+							<button type="button" class="qbp-button qbp-button--primary qbp-restart" data-action="restart" disabled><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5"/></svg><?php esc_html_e( 'Restart Quiz', 'quizbank-pro' ); ?></button>
+						</div>
+						<div class="qbp-question__progress-track" role="list" aria-label="<?php esc_attr_e( 'Question results', 'quizbank-pro' ); ?>" data-unanswered="<?php esc_attr_e( 'Unanswered.', 'quizbank-pro' ); ?>" data-correct="<?php esc_attr_e( 'Correct.', 'quizbank-pro' ); ?>" data-wrong="<?php esc_attr_e( 'Incorrect.', 'quizbank-pro' ); ?>" data-current="<?php esc_attr_e( 'Current question.', 'quizbank-pro' ); ?>">
+							<?php foreach ( $quiz->questions as $segment_index => $segment_question ) : ?>
+								<span class="qbp-question__progress-segment<?php echo 0 === $segment_index ? ' is-current' : ''; ?>" role="listitem"><span class="qbp-question__progress-text"><?php printf( esc_html__( 'Question %d:', 'quizbank-pro' ), $segment_index + 1 ); ?> <span class="qbp-question__progress-status"><?php esc_html_e( 'Unanswered.', 'quizbank-pro' ); ?></span> <span class="qbp-question__progress-current"><?php echo 0 === $segment_index ? esc_html__( 'Current question.', 'quizbank-pro' ) : ''; ?></span></span></span>
+							<?php endforeach; ?>
+						</div>
 					</div>
 				<?php endif; ?>
 				<?php if ( ! empty( $question->question_image ) ) : ?>
@@ -90,5 +95,13 @@ $quiz_fingerprint = hash( 'sha256', wp_json_encode( array( $quiz->title, $quiz->
 				<button type="button" class="qbp-button qbp-button--secondary" data-action="back"><?php esc_html_e( 'Back to last question', 'quizbank-pro' ); ?></button>
 			</div>
 		</div>
+		<dialog class="qbp-restart-dialog" aria-labelledby="<?php echo esc_attr( $instance_id . '-restart-title' ); ?>" aria-describedby="<?php echo esc_attr( $instance_id . '-restart-message' ); ?>">
+			<h2 id="<?php echo esc_attr( $instance_id . '-restart-title' ); ?>"><?php esc_html_e( 'Restart quiz?', 'quizbank-pro' ); ?></h2>
+			<p id="<?php echo esc_attr( $instance_id . '-restart-message' ); ?>"><?php esc_html_e( 'Your current quiz progress, including saved answers, will be reset. This cannot be undone.', 'quizbank-pro' ); ?></p>
+			<div class="qbp-restart-dialog__actions">
+				<button type="button" class="qbp-button qbp-button--secondary" data-action="cancel-restart" autofocus><?php esc_html_e( 'Cancel', 'quizbank-pro' ); ?></button>
+				<button type="button" class="qbp-button qbp-button--primary" data-action="confirm-restart"><?php esc_html_e( 'Restart', 'quizbank-pro' ); ?></button>
+			</div>
+		</dialog>
 	</div>
 </section>
