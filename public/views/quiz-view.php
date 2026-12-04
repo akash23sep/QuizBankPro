@@ -4,13 +4,34 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 $total = count( $quiz->questions );
+// Sort by persistent IDs so display order does not change the content version.
+$fingerprint_questions = array();
+foreach ( $quiz->questions as $fingerprint_question ) {
+	$fingerprint_answers = array();
+	foreach ( $fingerprint_question->answers as $fingerprint_answer ) {
+		$fingerprint_answers[] = array( (string) $fingerprint_answer->answer_id, $fingerprint_answer->answer_text, (int) $fingerprint_answer->is_correct );
+	}
+	usort( $fingerprint_answers, function ( $a, $b ) { return strcmp( $a[0], $b[0] ); } );
+	$fingerprint_questions[] = array(
+		(string) $fingerprint_question->id,
+		$fingerprint_question->question_text,
+		$fingerprint_question->question_explanation,
+		$fingerprint_question->question_hint,
+		$fingerprint_question->question_image,
+		$fingerprint_question->question_topic_name,
+		(int) $fingerprint_question->is_multiselect,
+		$fingerprint_answers,
+	);
+}
+usort( $fingerprint_questions, function ( $a, $b ) { return strcmp( $a[0], $b[0] ); } );
+$quiz_fingerprint = hash( 'sha256', wp_json_encode( array( $quiz->title, $quiz->passing_score, $fingerprint_questions ) ) );
 ?>
-<section class="qbp-quiz" aria-label="<?php echo esc_attr( $quiz->title ); ?>">
+<section class="qbp-quiz" data-quiz-id="<?php echo esc_attr( $quiz->id ); ?>" data-user-id="<?php echo esc_attr( get_current_user_id() ); ?>" data-quiz-fingerprint="<?php echo esc_attr( $quiz_fingerprint ); ?>" aria-label="<?php echo esc_attr( $quiz->title ); ?>">
 	<noscript><p class="qbp-quiz__notice"><?php esc_html_e( 'Please enable JavaScript to take this quiz.', 'quizbank-pro' ); ?></p></noscript>
 	<div class="qbp-quiz__body" hidden>
 		<?php foreach ( $quiz->questions as $index => $question ) : ?>
 			<?php $question_id = $instance_id . '-question-' . $question->id; ?>
-			<div class="qbp-question" data-correct-count="<?php echo esc_attr( $question->correct_count ); ?>"<?php echo 0 === $index ? '' : ' hidden'; ?>>
+			<div class="qbp-question" data-question-id="<?php echo esc_attr( $question->id ); ?>" data-correct-count="<?php echo esc_attr( $question->correct_count ); ?>"<?php echo 0 === $index ? '' : ' hidden'; ?>>
 				<div class="qbp-question__progress">
 					<span><?php printf( esc_html__( 'Question %1$d of %2$d', 'quizbank-pro' ), $index + 1, $total ); ?> (<span class="qbp-question__progress-value">0%</span>)</span>
 				</div>
