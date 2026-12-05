@@ -10,8 +10,10 @@ document.addEventListener('DOMContentLoaded', function() {
 		const dialog = body.querySelector('.qbp-restart-dialog');
 		if (!questions.length || !complete || !track || !progressWrap || !restart || !dialog) { return; }
 		const progressLabels = questions.map(function(question) { return question.querySelector('.qbp-question__progress'); });
-		const progressActions = progressWrap.querySelector('.qbp-progress-wrap__actions');
 		const segments = Array.from(track.querySelectorAll('.qbp-question__progress-segment'));
+		const grid = progressWrap.querySelector('.qbp-question-grid');
+		const gridItems = Array.from(grid.querySelectorAll('.qbp-question-grid__item'));
+		const gridToggles = progressLabels.map(function(label) { return label.querySelector('.qbp-question__grid-toggle'); });
 		const completeTitle = complete.querySelector('h3').textContent;
 		const completeMessage = complete.querySelector('.qbp-quiz__complete-message').textContent;
 		const storageKey = 'qbp_progress_u' + (quiz.dataset.userId || '0') + '_q' + (quiz.dataset.quizId || window.location.pathname);
@@ -19,6 +21,7 @@ document.addEventListener('DOMContentLoaded', function() {
 		const fingerprint = quiz.dataset.quizFingerprint;
 		const maxAge = 30 * 24 * 60 * 60 * 1000;
 		let current = 0;
+		let visited = new Set();
 		let hasProgress = false;
 		let versionConflict = false;
 		body.hidden = false;
@@ -51,22 +54,46 @@ document.addEventListener('DOMContentLoaded', function() {
 						Array.isArray(answer.selected) && answer.selected.every(function(value) { return typeof value === 'string'; }) &&
 						typeof answer.checked === 'boolean';
 				})) { return null; }
+				if (saved.visitedQuestionIds !== undefined && (!Array.isArray(saved.visitedQuestionIds) || !saved.visitedQuestionIds.every(function(id) { return typeof id === 'string'; }))) { return null; }
 				return saved;
 			} catch (error) { return null; }
 		}
+		function setGridOpen(open) {
+			const hadFocus = !open && grid.contains(document.activeElement);
+			if (hadFocus && gridToggles[current]) { gridToggles[current].focus(); }
+			gridToggles.forEach(function(toggle) { toggle.setAttribute('aria-expanded', String(open)); });
+			grid.classList.toggle('is-open', open);
+			grid.setAttribute('aria-hidden', String(!open));
+			grid.inert = !open;
+			return hadFocus;
+		}
 
 		function updateProgress() {
-			restart.disabled = !hasProgress && current === 0 && !body.querySelector('.qbp-answer input:checked');
+			const restartDisabled = !hasProgress && current === 0 && !body.querySelector('.qbp-answer input:checked');
+			restart.setAttribute('aria-disabled', String(restartDisabled));
+			restart.tabIndex = restartDisabled ? -1 : 0;
 			const answered = questions.filter(function(question) { return question.dataset.answered === '1'; }).length;
 			const percent = Math.floor(answered * 100 / questions.length);
 			progressLabels.forEach(function(label) { if (label) { label.querySelector('.qbp-question__progress-value').textContent = percent + '%'; } });
 			segments.forEach(function(segment, index) {
 				const result = questions[index].dataset.result;
+				const isAvailable = visited.has(questions[index].dataset.questionId) && questions[index].dataset.answered !== '1';
 				segment.classList.toggle('is-correct', result === 'correct');
 				segment.classList.toggle('is-wrong', result === 'wrong');
 				segment.classList.toggle('is-current', index === current);
+				segment.classList.toggle('is-available', isAvailable);
 				segment.querySelector('.qbp-question__progress-status').textContent = track.dataset[result || 'unanswered'];
-				segment.querySelector('.qbp-question__progress-current').textContent = index === current ? track.dataset.current : '';
+				segment.querySelector('.qbp-question__progress-current').textContent = index === current ? track.dataset.current : (isAvailable ? track.dataset.available : '');
+				const item = gridItems[index];
+				item.classList.toggle('is-correct', result === 'correct');
+				item.classList.toggle('is-wrong', result === 'wrong');
+				item.classList.toggle('is-current', index === current);
+				item.classList.toggle('is-available', isAvailable);
+				item.disabled = !isAvailable && result !== 'correct' && result !== 'wrong';
+				item.querySelector('.qbp-question-grid__status').textContent = track.dataset[result || 'unanswered'];
+				item.querySelector('.qbp-question-grid__current').textContent = index === current ? track.dataset.current : (isAvailable ? track.dataset.available : '');
+				if (index === current) { item.setAttribute('aria-current', 'step'); }
+				else { item.removeAttribute('aria-current'); }
 			});
 			if (current < segments.length) {
 				const trackBounds = track.getBoundingClientRect();
@@ -78,14 +105,14 @@ document.addEventListener('DOMContentLoaded', function() {
 				}
 			}
 		}
-		function show(index, focusHeading) {
-			progressLabels.forEach(function(label, questionIndex) {
-				if (label && label.parentNode === progressActions) { questions[questionIndex].insertBefore(label, questions[questionIndex].firstChild); }
-			});
+		function show(index, focusHeading, keepGridOpen) {
+			const gridHadFocus = keepGridOpen ? grid.contains(document.activeElement) : setGridOpen(false);
+			if (keepGridOpen && gridHadFocus) { document.activeElement.blur(); }
 			questions.forEach(function(question, questionIndex) { question.hidden = questionIndex !== index; });
 			complete.hidden = index !== questions.length;
 			progressWrap.hidden = index === questions.length;
 			current = index;
+			if (index < questions.length) { visited.add(questions[index].dataset.questionId); }
 			if (index === questions.length && complete.hasAttribute('data-passing-score')) {
 				const correct = questions.filter(function(question) { return question.dataset.result === 'correct'; }).length;
 				const percent = Math.floor(correct * 100 / questions.length);
@@ -103,12 +130,14 @@ document.addEventListener('DOMContentLoaded', function() {
 				score.hidden = false;
 			}
 			if (index < questions.length) {
-				if (progressLabels[index]) { progressActions.insertBefore(progressLabels[index], restart); }
+				questions[index].querySelector('.qbp-question__instruction-row').appendChild(restart);
 				const image = questions[index].querySelector('.qbp-question__image');
 				questions[index].insertBefore(progressWrap, image || questions[index].querySelector('.qbp-question__heading'));
 			} else { body.insertBefore(progressWrap, complete); }
 			updateProgress();
-			if (focusHeading) {
+			if (keepGridOpen && gridHadFocus && index < questions.length) {
+				gridItems[index].focus({ preventScroll: true });
+			} else if (focusHeading || gridHadFocus) {
 				const target = index === questions.length ? complete.querySelector('h3') : questions[index].querySelector('.qbp-question__heading');
 				if (target) {
 					if (index < questions.length && questions[index].querySelector('.qbp-question__image')) {
@@ -150,6 +179,7 @@ document.addEventListener('DOMContentLoaded', function() {
 		}
 		function resetQuiz(focusHeading, clearStorage) {
 			clearQuestions();
+			visited.clear();
 			hasProgress = false;
 			show(0, focusHeading);
 			if (clearStorage && !versionConflict && (!readStorage(versionKey) || readStorage(versionKey) === fingerprint)) {
@@ -186,9 +216,12 @@ document.addEventListener('DOMContentLoaded', function() {
 		}
 		function applyProgress(saved, focusHeading) {
 			clearQuestions();
+			visited = new Set(saved.visitedQuestionIds || []);
+			visited.add(questions[0].dataset.questionId);
 			questions.forEach(function(question) {
 				const answer = Object.prototype.hasOwnProperty.call(saved.answers, question.dataset.questionId) ? saved.answers[question.dataset.questionId] : null;
 				if (!answer) { return; }
+				visited.add(question.dataset.questionId);
 				const inputs = Array.from(question.querySelectorAll('.qbp-answer input'));
 				const selected = new Set(answer.selected);
 				inputs.forEach(function(input) { input.checked = selected.has(input.value); });
@@ -219,7 +252,7 @@ document.addEventListener('DOMContentLoaded', function() {
 					answers[question.dataset.questionId] = { selected: selected, checked: question.dataset.answered === '1' };
 				}
 			});
-			const saved = JSON.stringify({ version: 1, fingerprint: fingerprint, currentIndex: Math.min(current, questions.length - 1), currentQuestionId: current < questions.length ? questions[current].dataset.questionId : null, isCompleted: current === questions.length, updatedAt: Date.now(), answers: answers });
+			const saved = JSON.stringify({ version: 1, fingerprint: fingerprint, currentIndex: Math.min(current, questions.length - 1), currentQuestionId: current < questions.length ? questions[current].dataset.questionId : null, isCompleted: current === questions.length, updatedAt: Date.now(), answers: answers, visitedQuestionIds: Array.from(visited) });
 			writeStorage(storageKey, saved);
 			notify(storageKey, saved);
 		}
@@ -278,10 +311,31 @@ document.addEventListener('DOMContentLoaded', function() {
 				if (!check.disabled && evaluate(question)) { updateProgress(); saveProgress(); }
 			});
 		});
+		track.addEventListener('click', function() {
+			setGridOpen(!grid.classList.contains('is-open'));
+		});
+		body.addEventListener('keydown', function(event) {
+			if (event.key === 'Escape' && grid.classList.contains('is-open') && !dialog.open) {
+				event.preventDefault();
+				setGridOpen(false);
+				gridToggles[current].focus();
+			}
+		});
 		body.addEventListener('click', function(event) {
-			const button = event.target.closest('button[data-action]');
+			const button = event.target.closest('button[data-action], a[data-action="restart"]');
 			if (!button || !body.contains(button)) { return; }
-			if (button.dataset.action === 'restart' && !restart.disabled) {
+			if (button.dataset.action === 'toggle-grid') {
+				setGridOpen(button.getAttribute('aria-expanded') !== 'true');
+			} else if (button.dataset.action === 'collapse-grid') {
+				setGridOpen(false);
+			} else if (button.dataset.action === 'jump-question') {
+				const index = Number(button.dataset.index);
+				if (!Number.isInteger(index) || index < 0 || index >= questions.length || button.disabled || (index !== current && !button.classList.contains('is-available') && questions[index].dataset.answered !== '1')) { return; }
+				const changed = index !== current;
+				if (changed) { show(index, false, true); saveProgress(); }
+			} else if (button.dataset.action === 'restart') {
+				event.preventDefault();
+				if (restart.getAttribute('aria-disabled') === 'true') { return; }
 				if (typeof dialog.showModal === 'function') { dialog.showModal(); }
 				else if (window.confirm(dialog.querySelector('p').textContent)) { resetQuiz(true, true); }
 			} else if (button.dataset.action === 'cancel-restart' && dialog.open) {
@@ -294,14 +348,14 @@ document.addEventListener('DOMContentLoaded', function() {
 			} else if (button.dataset.action === 'review' && current === questions.length) {
 				show(0, true); saveProgress();
 			} else if (button.dataset.action === 'back' && current > 0) {
-				show(current - 1, true); saveProgress();
+				show(current - 1, true, grid.classList.contains('is-open')); saveProgress();
 			} else if (button.dataset.action === 'next' && current < questions.length && questions[current].dataset.answered === '1') {
 				let next = current + 1;
 				if (next === questions.length) {
 					const unanswered = questions.findIndex(function(question) { return question.dataset.answered !== '1'; });
 					if (unanswered >= 0) { next = unanswered; }
 				}
-				show(next, true); saveProgress();
+				show(next, true, next < questions.length && grid.classList.contains('is-open')); saveProgress();
 			}
 		});
 		if (fingerprint) {

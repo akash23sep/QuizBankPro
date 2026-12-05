@@ -33,17 +33,26 @@ $quiz_fingerprint = hash( 'sha256', wp_json_encode( array( $quiz->title, $quiz->
 			<?php $question_id = $instance_id . '-question-' . $question->id; ?>
 			<div class="qbp-question" data-question-id="<?php echo esc_attr( $question->id ); ?>" data-correct-count="<?php echo esc_attr( $question->correct_count ); ?>"<?php echo 0 === $index ? '' : ' hidden'; ?>>
 				<div class="qbp-question__progress">
-					<span><?php printf( esc_html__( 'Question %1$d of %2$d', 'quizbank-pro' ), $index + 1, $total ); ?> (<span class="qbp-question__progress-value">0%</span>)</span>
+					<button type="button" class="qbp-question__grid-toggle" data-action="toggle-grid" aria-expanded="false" aria-controls="<?php echo esc_attr( $instance_id . '-question-grid' ); ?>"><span><span class="qbp-question__progress-long"><?php printf( esc_html__( 'Question %1$d of %2$d', 'quizbank-pro' ), $index + 1, $total ); ?></span><span class="qbp-question__progress-short" aria-hidden="true"><?php printf( esc_html__( 'Q %1$d / %2$d', 'quizbank-pro' ), $index + 1, $total ); ?></span> (<span class="qbp-question__progress-value">0%</span>)</span><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
 				</div>
 				<?php if ( 0 === $index ) : ?>
 					<div class="qbp-progress-wrap">
-						<div class="qbp-progress-wrap__actions">
-							<button type="button" class="qbp-button qbp-button--primary qbp-restart" data-action="restart" disabled><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5"/></svg><?php esc_html_e( 'Restart Quiz', 'quizbank-pro' ); ?></button>
-						</div>
-						<div class="qbp-question__progress-track" role="list" aria-label="<?php esc_attr_e( 'Question results', 'quizbank-pro' ); ?>" data-unanswered="<?php esc_attr_e( 'Unanswered.', 'quizbank-pro' ); ?>" data-correct="<?php esc_attr_e( 'Correct.', 'quizbank-pro' ); ?>" data-wrong="<?php esc_attr_e( 'Incorrect.', 'quizbank-pro' ); ?>" data-current="<?php esc_attr_e( 'Current question.', 'quizbank-pro' ); ?>">
+						<div class="qbp-question__progress-track" role="list" aria-label="<?php esc_attr_e( 'Question results', 'quizbank-pro' ); ?>" data-unanswered="<?php esc_attr_e( 'Unanswered.', 'quizbank-pro' ); ?>" data-correct="<?php esc_attr_e( 'Correct.', 'quizbank-pro' ); ?>" data-wrong="<?php esc_attr_e( 'Incorrect.', 'quizbank-pro' ); ?>" data-current="<?php esc_attr_e( 'Current question.', 'quizbank-pro' ); ?>" data-available="<?php esc_attr_e( 'Available to answer.', 'quizbank-pro' ); ?>">
 							<?php foreach ( $quiz->questions as $segment_index => $segment_question ) : ?>
 								<span class="qbp-question__progress-segment<?php echo 0 === $segment_index ? ' is-current' : ''; ?>" role="listitem"><span class="qbp-question__progress-text"><?php printf( esc_html__( 'Question %d:', 'quizbank-pro' ), $segment_index + 1 ); ?> <span class="qbp-question__progress-status"><?php esc_html_e( 'Unanswered.', 'quizbank-pro' ); ?></span> <span class="qbp-question__progress-current"><?php echo 0 === $segment_index ? esc_html__( 'Current question.', 'quizbank-pro' ) : ''; ?></span></span></span>
 							<?php endforeach; ?>
+						</div>
+						<div id="<?php echo esc_attr( $instance_id . '-question-grid' ); ?>" class="qbp-question-grid" aria-label="<?php esc_attr_e( 'Question navigation', 'quizbank-pro' ); ?>" aria-hidden="true" inert>
+							<div class="qbp-question-grid__inner">
+								<div class="qbp-question-grid__box">
+									<div class="qbp-question-grid__items">
+										<?php foreach ( $quiz->questions as $grid_index => $grid_question ) : ?>
+											<button type="button" class="qbp-question-grid__item<?php echo 0 === $grid_index ? ' is-current' : ''; ?>" data-action="jump-question" data-index="<?php echo esc_attr( $grid_index ); ?>"<?php echo 0 === $grid_index ? ' aria-current="step"' : ' disabled'; ?>><span aria-hidden="true"><?php echo esc_html( $grid_index + 1 ); ?></span><span class="qbp-question__progress-text"><?php printf( esc_html__( 'Question %d:', 'quizbank-pro' ), $grid_index + 1 ); ?> <span class="qbp-question-grid__status"><?php esc_html_e( 'Unanswered.', 'quizbank-pro' ); ?></span> <span class="qbp-question-grid__current"><?php echo 0 === $grid_index ? esc_html__( 'Current question.', 'quizbank-pro' ) : ''; ?></span></span></button>
+										<?php endforeach; ?>
+									</div>
+									<button type="button" class="qbp-question-grid__collapse" data-action="collapse-grid"><?php esc_html_e( 'Collapse', 'quizbank-pro' ); ?></button>
+								</div>
+							</div>
 						</div>
 					</div>
 				<?php endif; ?>
@@ -55,7 +64,7 @@ $quiz_fingerprint = hash( 'sha256', wp_json_encode( array( $quiz->title, $quiz->
 					<div class="qbp-question__topic-row"><span class="qbp-question__topic"><?php echo esc_html( $question->question_topic_name ); ?></span></div>
 				<?php endif; ?>
 				<fieldset class="qbp-question__answers" aria-labelledby="<?php echo esc_attr( $question_id . ' ' . $question_id . '-instruction' ); ?>">
-					<legend id="<?php echo esc_attr( $question_id . '-instruction' ); ?>"><?php echo $question->is_multiselect ? esc_html__( 'Select all correct answers', 'quizbank-pro' ) : esc_html__( 'Select one answer', 'quizbank-pro' ); ?></legend>
+					<legend><span class="qbp-question__instruction-row"><span id="<?php echo esc_attr( $question_id . '-instruction' ); ?>"><?php echo $question->is_multiselect ? esc_html__( 'Select all that apply', 'quizbank-pro' ) : esc_html__( 'Select one answer', 'quizbank-pro' ); ?></span><?php if ( 0 === $index ) : ?><a href="#" class="qbp-restart" data-action="restart" aria-disabled="true" tabindex="-1"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5"/></svg><?php esc_html_e( 'Restart Quiz', 'quizbank-pro' ); ?></a><?php endif; ?></span></legend>
 					<?php foreach ( $question->answers as $answer ) : ?>
 						<label class="qbp-answer" data-correct="<?php echo esc_attr( (int) $answer->is_correct === 1 ? '1' : '0' ); ?>">
 							<input type="<?php echo $question->is_multiselect ? 'checkbox' : 'radio'; ?>" name="<?php echo esc_attr( $question_id ); ?>" value="<?php echo esc_attr( $answer->answer_id ); ?>">
