@@ -105,6 +105,73 @@ document.addEventListener('DOMContentLoaded', function() {
 				}
 			}
 		}
+		function formatResult(format, values) {
+			return format.replace(/%([123])\$s|%%/g, function(match, number) {
+				return number ? values[Number(number) - 1] : '%';
+			});
+		}
+		function validThreshold(value) {
+			return /^(?:[0-9]|[1-9][0-9]|100)$/.test(value);
+		}
+		function renderResults() {
+			const icon = complete.querySelector('.qbp-quiz__complete-icon');
+			const score = complete.querySelector('.qbp-quiz__score');
+			const sectionResults = complete.querySelector('.qbp-quiz__section-results');
+			const sectionRows = Array.from(sectionResults.querySelectorAll('.qbp-quiz__section-result'));
+			const title = complete.querySelector('h3');
+			const message = complete.querySelector('.qbp-quiz__complete-message');
+			let verdict = 'neutral';
+			score.hidden = true;
+			sectionResults.hidden = true;
+			if (complete.dataset.isScored === '1' && complete.dataset.scoringMode === 'overall') {
+				if (!validThreshold(complete.dataset.passingScore)) {
+					verdict = 'incomplete';
+				} else {
+					const correct = questions.filter(question => question.dataset.result === 'correct').length;
+					const percent = Math.floor(correct * 100 / questions.length);
+					verdict = percent >= Number(complete.dataset.passingScore) ? 'passed' : 'failed';
+					score.textContent = formatResult(complete.dataset.scoreFormat, [percent, correct, questions.length]);
+					score.hidden = false;
+				}
+			} else if (complete.dataset.isScored === '1' && complete.dataset.scoringMode === 'per_section') {
+				sectionResults.hidden = false;
+				const knownSections = new Set(sectionRows.map(row => row.dataset.sectionId));
+				let incomplete = questions.some(question => !knownSections.has(question.dataset.sectionId));
+				let scoredSections = 0;
+				let allPassed = true;
+				sectionRows.forEach(function(row) {
+					const members = questions.filter(question => question.dataset.sectionId === row.dataset.sectionId);
+					const correct = members.filter(question => question.dataset.result === 'correct').length;
+					const percent = members.length ? Math.floor(correct * 100 / members.length) : null;
+					const scored = row.dataset.scored === '1';
+					const thresholdValid = validThreshold(row.dataset.passingScore);
+					const sectionIncomplete = scored && (!members.length || !thresholdValid);
+					let status = complete.dataset.notScored;
+					if (scored) {
+						scoredSections++;
+						if (sectionIncomplete) {
+							incomplete = true;
+							status = complete.dataset.sectionIncomplete;
+						} else {
+							const passed = percent >= Number(row.dataset.passingScore);
+							allPassed = allPassed && passed;
+							status = passed ? complete.dataset.passed : complete.dataset.failed;
+						}
+					}
+					row.querySelector('.qbp-quiz__section-status').textContent = status;
+					row.querySelector('.qbp-quiz__section-score').textContent = percent === null ? complete.dataset.noQuestions : formatResult(complete.dataset.sectionScoreFormat, [percent, correct, members.length]);
+					row.querySelector('.qbp-quiz__section-threshold').textContent = !scored ? '' : (thresholdValid ? formatResult(complete.dataset.thresholdFormat, [row.dataset.passingScore]) : complete.dataset.noThreshold);
+				});
+				verdict = incomplete || !scoredSections ? 'incomplete' : (allPassed ? 'passed' : 'failed');
+			} else if (complete.dataset.isScored === '1') {
+				verdict = 'incomplete';
+			}
+			icon.classList.toggle('is-failed', verdict === 'failed');
+			icon.classList.toggle('is-neutral', verdict === 'neutral' || verdict === 'incomplete');
+			icon.textContent = verdict === 'passed' ? '\u2713' : (verdict === 'failed' ? '\u2717' : '\u2013');
+			title.textContent = verdict === 'passed' ? complete.dataset.passTitle : (verdict === 'failed' ? complete.dataset.failTitle : (verdict === 'incomplete' ? complete.dataset.incompleteTitle : completeTitle));
+			message.textContent = verdict === 'passed' ? complete.dataset.passMessage : (verdict === 'failed' ? complete.dataset.failMessage : (verdict === 'incomplete' ? complete.dataset.incompleteMessage : completeMessage));
+		}
 		function show(index, focusHeading, keepGridOpen) {
 			const gridHadFocus = keepGridOpen ? grid.contains(document.activeElement) : setGridOpen(false);
 			if (keepGridOpen && gridHadFocus) { document.activeElement.blur(); }
@@ -113,22 +180,7 @@ document.addEventListener('DOMContentLoaded', function() {
 			progressWrap.hidden = index === questions.length;
 			current = index;
 			if (index < questions.length) { visited.add(questions[index].dataset.questionId); }
-			if (index === questions.length && complete.hasAttribute('data-passing-score')) {
-				const correct = questions.filter(function(question) { return question.dataset.result === 'correct'; }).length;
-				const percent = Math.floor(correct * 100 / questions.length);
-				const passed = percent >= Number(complete.dataset.passingScore);
-				const icon = complete.querySelector('.qbp-quiz__complete-icon');
-				const score = complete.querySelector('.qbp-quiz__score');
-				const values = [percent, correct, questions.length];
-				icon.textContent = passed ? '\u2713' : '\u2717';
-				icon.classList.toggle('is-failed', !passed);
-				complete.querySelector('h3').textContent = passed ? complete.dataset.passTitle : complete.dataset.failTitle;
-				complete.querySelector('.qbp-quiz__complete-message').textContent = passed ? complete.dataset.passMessage : complete.dataset.failMessage;
-				score.textContent = complete.dataset.scoreFormat.replace(/%([123])\$s|%%/g, function(match, number) {
-					return number ? values[Number(number) - 1] : '%';
-				});
-				score.hidden = false;
-			}
+			if (index === questions.length) { renderResults(); }
 			if (index < questions.length) {
 				questions[index].querySelector('.qbp-question__instruction-row').appendChild(restart);
 				const image = questions[index].querySelector('.qbp-question__image');
@@ -172,8 +224,9 @@ document.addEventListener('DOMContentLoaded', function() {
 			score.textContent = '';
 			score.hidden = true;
 			const icon = complete.querySelector('.qbp-quiz__complete-icon');
-			icon.textContent = '\u2713';
-			icon.classList.remove('is-failed');
+			icon.textContent = '\u2013';
+			icon.classList.remove('is-failed', 'is-neutral');
+			complete.querySelector('.qbp-quiz__section-results').hidden = true;
 			complete.querySelector('h3').textContent = completeTitle;
 			complete.querySelector('.qbp-quiz__complete-message').textContent = completeMessage;
 		}

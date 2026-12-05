@@ -18,20 +18,25 @@ foreach ( $quiz->questions as $fingerprint_question ) {
 		$fingerprint_question->question_explanation,
 		$fingerprint_question->question_hint,
 		$fingerprint_question->question_image,
-		$fingerprint_question->question_topic_name,
+		$fingerprint_question->section_id,
 		(int) $fingerprint_question->is_multiselect,
 		$fingerprint_answers,
 	);
 }
 usort( $fingerprint_questions, function ( $a, $b ) { return strcmp( $a[0], $b[0] ); } );
-$quiz_fingerprint = hash( 'sha256', wp_json_encode( array( $quiz->title, $quiz->passing_score, $fingerprint_questions ) ) );
+$fingerprint_sections = array();
+foreach ( $quiz->sections as $section ) {
+	$fingerprint_sections[] = array( (string) $section->id, $section->title, (int) $section->is_scored, null === $section->passing_score ? null : (int) $section->passing_score );
+}
+usort( $fingerprint_sections, function ( $a, $b ) { return strcmp( $a[0], $b[0] ); } );
+$quiz_fingerprint = hash( 'sha256', wp_json_encode( array( $quiz->title, (int) $quiz->is_scored, $quiz->scoring_mode, null === $quiz->passing_score ? null : (int) $quiz->passing_score, $fingerprint_sections, $fingerprint_questions ) ) );
 ?>
 <section class="qbp-quiz" data-quiz-id="<?php echo esc_attr( $quiz->id ); ?>" data-user-id="<?php echo esc_attr( get_current_user_id() ); ?>" data-quiz-fingerprint="<?php echo esc_attr( $quiz_fingerprint ); ?>" aria-label="<?php echo esc_attr( $quiz->title ); ?>">
 	<noscript><p class="qbp-quiz__notice"><?php esc_html_e( 'Please enable JavaScript to take this quiz.', 'quizbank-pro' ); ?></p></noscript>
 	<div class="qbp-quiz__body" hidden>
 		<?php foreach ( $quiz->questions as $index => $question ) : ?>
 			<?php $question_id = $instance_id . '-question-' . $question->id; ?>
-			<div class="qbp-question" data-question-id="<?php echo esc_attr( $question->id ); ?>" data-correct-count="<?php echo esc_attr( $question->correct_count ); ?>"<?php echo 0 === $index ? '' : ' hidden'; ?>>
+			<div class="qbp-question" data-question-id="<?php echo esc_attr( $question->id ); ?>" data-section-id="<?php echo esc_attr( $question->section_id ); ?>" data-correct-count="<?php echo esc_attr( $question->correct_count ); ?>"<?php echo 0 === $index ? '' : ' hidden'; ?>>
 				<div class="qbp-question__progress">
 					<button type="button" class="qbp-question__grid-toggle" data-action="toggle-grid" aria-expanded="false" aria-controls="<?php echo esc_attr( $instance_id . '-question-grid' ); ?>"><span><span class="qbp-question__progress-long"><?php printf( esc_html__( 'Question %1$d of %2$d', 'quizbank-pro' ), $index + 1, $total ); ?></span><span class="qbp-question__progress-short" aria-hidden="true"><?php printf( esc_html__( 'Q %1$d / %2$d', 'quizbank-pro' ), $index + 1, $total ); ?></span> (<span class="qbp-question__progress-value">0%</span>)</span><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
 				</div>
@@ -60,8 +65,8 @@ $quiz_fingerprint = hash( 'sha256', wp_json_encode( array( $quiz->title, $quiz->
 					<img class="qbp-question__image" src="<?php echo esc_url( $question->question_image ); ?>" alt="<?php esc_attr_e( 'Question illustration', 'quizbank-pro' ); ?>" loading="lazy">
 				<?php endif; ?>
 				<div class="qbp-question__heading" id="<?php echo esc_attr( $question_id ); ?>" tabindex="-1"><?php echo wp_kses_post( $question->question_text ); ?></div>
-				<?php if ( isset( $question->question_topic_name ) && '' !== trim( $question->question_topic_name ) ) : ?>
-					<div class="qbp-question__topic-row"><span class="qbp-question__topic"><?php echo esc_html( $question->question_topic_name ); ?></span></div>
+				<?php if ( isset( $question->section_title ) && '' !== trim( $question->section_title ) ) : ?>
+					<div class="qbp-question__topic-row"><span class="qbp-question__topic"><?php echo esc_html( $question->section_title ); ?></span></div>
 				<?php endif; ?>
 				<fieldset class="qbp-question__answers" aria-labelledby="<?php echo esc_attr( $question_id . ' ' . $question_id . '-instruction' ); ?>">
 					<legend><span class="qbp-question__instruction-row"><span id="<?php echo esc_attr( $question_id . '-instruction' ); ?>"><?php echo $question->is_multiselect ? esc_html__( 'Select all that apply', 'quizbank-pro' ) : esc_html__( 'Select one answer', 'quizbank-pro' ); ?></span><?php if ( 0 === $index ) : ?><a href="#" class="qbp-restart" data-action="restart" aria-disabled="true" tabindex="-1"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5"/></svg><?php esc_html_e( 'Restart Quiz', 'quizbank-pro' ); ?></a><?php endif; ?></span></legend>
@@ -93,11 +98,21 @@ $quiz_fingerprint = hash( 'sha256', wp_json_encode( array( $quiz->title, $quiz->
 				</div>
 			</div>
 		<?php endforeach; ?>
-		<div class="qbp-quiz__complete"<?php if ( null !== $quiz->passing_score ) : ?> data-passing-score="<?php echo esc_attr( $quiz->passing_score ); ?>"<?php endif; ?> data-pass-title="<?php esc_attr_e( 'Congratulations, you passed!', 'quizbank-pro' ); ?>" data-pass-message="<?php esc_attr_e( 'Great work! Your effort has paid off.', 'quizbank-pro' ); ?>" data-fail-title="<?php esc_attr_e( 'Keep going!', 'quizbank-pro' ); ?>" data-fail-message="<?php esc_attr_e( 'Every attempt is a step forward. Review your answers and try again—you can do it!', 'quizbank-pro' ); ?>" data-score-format="<?php esc_attr_e( 'Your score: %1$s%% (%2$s of %3$s correct).', 'quizbank-pro' ); ?>" hidden>
+		<div class="qbp-quiz__complete" data-is-scored="<?php echo esc_attr( (int) $quiz->is_scored ); ?>" data-scoring-mode="<?php echo esc_attr( $quiz->scoring_mode ); ?>" data-passing-score="<?php echo esc_attr( $quiz->passing_score ); ?>" data-pass-title="<?php esc_attr_e( 'Congratulations, you passed!', 'quizbank-pro' ); ?>" data-pass-message="<?php esc_attr_e( 'Great work! Your effort has paid off.', 'quizbank-pro' ); ?>" data-fail-title="<?php esc_attr_e( 'Keep going!', 'quizbank-pro' ); ?>" data-fail-message="<?php esc_attr_e( 'Every attempt is a step forward. Review your answers and try again—you can do it!', 'quizbank-pro' ); ?>" data-incomplete-title="<?php esc_attr_e( 'Result unavailable', 'quizbank-pro' ); ?>" data-incomplete-message="<?php esc_attr_e( 'This quiz’s scoring configuration is incomplete. Please contact the quiz administrator.', 'quizbank-pro' ); ?>" data-score-format="<?php esc_attr_e( 'Your score: %1$s%% (%2$s of %3$s correct).', 'quizbank-pro' ); ?>" data-section-score-format="<?php esc_attr_e( 'Score: %1$s%% (%2$s of %3$s correct).', 'quizbank-pro' ); ?>" data-threshold-format="<?php esc_attr_e( 'Passing score: %1$s%%.', 'quizbank-pro' ); ?>" data-passed="<?php esc_attr_e( 'Passed', 'quizbank-pro' ); ?>" data-failed="<?php esc_attr_e( 'Not passed', 'quizbank-pro' ); ?>" data-not-scored="<?php esc_attr_e( 'Not scored', 'quizbank-pro' ); ?>" data-section-incomplete="<?php esc_attr_e( 'Scoring configuration incomplete', 'quizbank-pro' ); ?>" data-no-questions="<?php esc_attr_e( 'No answerable questions.', 'quizbank-pro' ); ?>" data-no-threshold="<?php esc_attr_e( 'Passing score not set.', 'quizbank-pro' ); ?>" hidden>
 			<div class="qbp-quiz__complete-icon" aria-hidden="true">&#10003;</div>
 			<h3 tabindex="-1"><?php esc_html_e( 'Thank you for taking the quiz!', 'quizbank-pro' ); ?></h3>
 			<p class="qbp-quiz__score" hidden></p>
 			<p class="qbp-quiz__complete-message"><?php esc_html_e( 'You have reached the end of this quiz.', 'quizbank-pro' ); ?></p>
+			<div class="qbp-quiz__section-results" hidden>
+				<?php foreach ( $quiz->sections as $section ) : ?>
+					<section class="qbp-quiz__section-result" data-section-id="<?php echo esc_attr( $section->id ); ?>" data-scored="<?php echo esc_attr( (int) $section->is_scored ); ?>" data-passing-score="<?php echo esc_attr( $section->passing_score ); ?>">
+						<h4><?php echo esc_html( $section->title ); ?></h4>
+						<p class="qbp-quiz__section-status"></p>
+						<p class="qbp-quiz__section-score"></p>
+						<p class="qbp-quiz__section-threshold"></p>
+					</section>
+				<?php endforeach; ?>
+			</div>
 			<div class="qbp-quiz__complete-actions">
 				<button type="button" class="qbp-button qbp-button--primary" data-action="retake"><?php esc_html_e( 'Retake Quiz', 'quizbank-pro' ); ?></button>
 				<button type="button" class="qbp-button qbp-button--secondary" data-action="review"><?php esc_html_e( 'Review Your Answers', 'quizbank-pro' ); ?></button>

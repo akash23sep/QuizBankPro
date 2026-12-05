@@ -211,6 +211,74 @@
 	padding: 15px;
 }
 
+.qbp-section-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 16px 0;
+	border-bottom: 1px solid #c3c4c7;
+}
+
+.qbp-section-tabs .nav-tab {
+	margin: 0;
+}
+
+.qbp-section-tabs .qbp-section-tab {
+	cursor: grab;
+}
+
+.qbp-section-tabs .qbp-section-tab.is-dragging {
+	opacity: 0.5;
+}
+
+.qbp-section-tabs .qbp-section-tab.is-drop-before {
+	box-shadow: inset 4px 0 #2271b1;
+}
+
+.qbp-section-tabs .qbp-section-tab.is-drop-after {
+	box-shadow: inset -4px 0 #2271b1;
+}
+
+.qbp-section-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.qbp-section-delete {
+	color: #b32d2e !important;
+	border-color: #b32d2e !important;
+}
+
+.qbp-section-settings {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 16px 24px;
+	padding: 16px;
+	background: #f6f7f7;
+	border: 1px solid #dcdcde;
+}
+
+.qbp-section-settings > div {
+	min-width: 0;
+}
+
+.qbp-section-settings label {
+	display: block;
+	font-weight: 600;
+	margin-bottom: 5px;
+}
+
+.qbp-section-settings input[type="text"] {
+	max-width: 100%;
+}
+
+.qbp-section-settings .description {
+	display: block;
+}
+
 .qbp-mapping-columns {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));

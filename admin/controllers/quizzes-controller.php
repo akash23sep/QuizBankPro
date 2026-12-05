@@ -25,6 +25,29 @@ function qbp_parse_mapping_ids( $json ) {
 	return $ids;
 }
 
+/** Snapshot all section settings and assignments for optimistic concurrency checks. */
+function qbp_get_section_revision( $quiz_id, $quiz_settings = null ) {
+	global $wpdb;
+	$sections = $wpdb->prefix . 'qbp_quiz_sections';
+	$mapping = $wpdb->prefix . 'qbp_quiz_question_mapping';
+	$quizzes = $wpdb->prefix . 'qbp_quizzes';
+	if ( null === $quiz_settings ) {
+		$quiz_settings = $wpdb->get_row( $wpdb->prepare( "SELECT is_scored, scoring_mode FROM {$quizzes} WHERE id = %d", $quiz_id ), ARRAY_A );
+		if ( $wpdb->last_error || ! $quiz_settings ) {
+			return false;
+		}
+	}
+	$section_rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, title, is_active, is_scored, passing_score, sort_order, modified_at FROM {$sections} WHERE quiz_id = %d ORDER BY sort_order, id", $quiz_id ), ARRAY_A );
+	if ( $wpdb->last_error ) {
+		return false;
+	}
+	$mapping_rows = $wpdb->get_results( $wpdb->prepare( "SELECT question_id, section_id, sort_order FROM {$mapping} WHERE quiz_id = %d ORDER BY question_id", $quiz_id ), ARRAY_A );
+	if ( $wpdb->last_error ) {
+		return false;
+	}
+	return hash( 'sha256', wp_json_encode( array( $quiz_settings, $section_rows, $mapping_rows ) ) );
+}
+
 /** Fetch only the visible question details for an unsaved assignment state. */
 function qbp_ajax_mapping_page() {
 	check_ajax_referer( 'qbp_mapping_page', 'nonce' );
@@ -33,7 +56,9 @@ function qbp_ajax_mapping_page() {
 	}
 	global $wpdb;
 	$quiz_id = isset( $_POST['quiz_id'] ) ? absint( $_POST['quiz_id'] ) : 0;
+	$section_id = isset( $_POST['section_id'] ) ? absint( $_POST['section_id'] ) : 0;
 	$ids = isset( $_POST['ids'] ) ? qbp_parse_mapping_ids( wp_unslash( $_POST['ids'] ) ) : false;
+	$excluded_ids = isset( $_POST['excluded_ids'] ) ? qbp_parse_mapping_ids( wp_unslash( $_POST['excluded_ids'] ) ) : false;
 	$column = isset( $_POST['column'] ) && is_string( $_POST['column'] ) ? sanitize_key( wp_unslash( $_POST['column'] ) ) : '';
 	$page = isset( $_POST['page_number'] ) ? max( 1, absint( $_POST['page_number'] ) ) : 1;
 	$topic_raw = isset( $_POST['topic_id'] ) && is_string( $_POST['topic_id'] ) ? wp_unslash( $_POST['topic_id'] ) : '';
@@ -41,13 +66,18 @@ function qbp_ajax_mapping_page() {
 	$quizzes = $wpdb->prefix . 'qbp_quizzes';
 	$questions = $wpdb->prefix . 'qbp_questions';
 	$topics = $wpdb->prefix . 'qbp_question_topics';
-	if ( false === $ids || ! $topic_valid || ! in_array( $column, array( 'available', 'assigned' ), true ) || ! $quiz_id || ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$quizzes} WHERE id = %d", $quiz_id ) ) ) {
+	$sections = $wpdb->prefix . 'qbp_quiz_sections';
+	if ( false === $ids || false === $excluded_ids || ! $topic_valid || ! in_array( $column, array( 'available', 'assigned' ), true ) || ! $quiz_id || ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$quizzes} WHERE id = %d", $quiz_id ) ) ) {
 		wp_send_json_error( array( 'message' => __( 'Invalid assignment request.', 'quizbank-pro' ) ), 400 );
+	}
+	if ( $section_id && ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$sections} WHERE quiz_id = %d AND id = %d", $quiz_id, $section_id ) ) ) {
+		wp_send_json_error( array( 'message' => __( 'Invalid section request.', 'quizbank-pro' ) ), 400 );
 	}
 	$select = "SELECT q.id, q.question_text, q.is_active, t.question_topic_name FROM {$questions} q LEFT JOIN {$topics} t ON t.id = q.question_topic_id";
 	$topic_sql = '' !== $topic_raw ? $wpdb->prepare( ' AND q.question_topic_id = %d', (int) $topic_raw ) : '';
 	if ( 'available' === $column ) {
-		$exclude = $ids ? ' AND q.id NOT IN (' . implode( ',', array_map( 'absint', $ids ) ) . ')' : '';
+		$excluded_ids = array_values( array_unique( array_merge( $ids, $excluded_ids ) ) );
+		$exclude = $excluded_ids ? ' AND q.id NOT IN (' . implode( ',', array_map( 'absint', $excluded_ids ) ) . ')' : '';
 		$total = $wpdb->get_var( "SELECT COUNT(*) FROM {$questions} q WHERE q.is_active = 1{$exclude}{$topic_sql}" );
 		if ( ! empty( $wpdb->last_error ) ) {
 			wp_send_json_error( array( 'message' => __( 'Could not load questions.', 'quizbank-pro' ) ), 500 );
@@ -108,11 +138,11 @@ function qbp_get_quizzes_for_display( $orderby = 'id', $order = 'desc' ) {
 	$secondary_order   = 'q.id' === $sort['column'] ? '' : ', q.id DESC';
 
 	return $wpdb->get_results(
-		"SELECT q.id, q.title, q.layout_style, q.quiz_image, q.passing_score, q.is_active, q.created_at, qt.quiz_topic_name, COUNT(m.question_id) AS total_questions
+		"SELECT q.id, q.title, q.layout_style, q.quiz_image, q.is_scored, q.scoring_mode, q.passing_score, q.is_active, q.created_at, qt.quiz_topic_name, COUNT(m.question_id) AS total_questions
 		FROM {$quizzes_table} q
 		LEFT JOIN {$quiz_topics_table} qt ON q.quiz_topic_id = qt.id
 		LEFT JOIN {$mapping_table} m ON q.id = m.quiz_id
-		GROUP BY q.id, q.title, q.layout_style, q.quiz_image, q.passing_score, q.is_active, q.created_at, qt.quiz_topic_name
+		GROUP BY q.id, q.title, q.layout_style, q.quiz_image, q.is_scored, q.scoring_mode, q.passing_score, q.is_active, q.created_at, qt.quiz_topic_name
 		ORDER BY {$sort['column']} {$order_sql}{$secondary_order}"
 	);
 }
@@ -173,7 +203,7 @@ function qbp_render_quizzes_table_rows( $quizzes ) {
 					<?php endif; ?>
 				</td>
 				<td>
-					<?php echo null === $quiz->passing_score ? esc_html__( 'Not Scored', 'quizbank-pro' ) : esc_html( $quiz->passing_score ); ?>
+					<?php echo empty( $quiz->is_scored ) ? esc_html__( 'Not Scored', 'quizbank-pro' ) : ( 'per_section' === $quiz->scoring_mode ? esc_html__( 'Per section', 'quizbank-pro' ) : esc_html( $quiz->passing_score ) ); ?>
 				</td>
 				<td>
 					<?php echo ! empty( $quiz->is_active ) ? esc_html__( 'Active', 'quizbank-pro' ) : esc_html__( 'Inactive', 'quizbank-pro' ); ?>
@@ -252,23 +282,23 @@ function qbp_process_quiz_form() {
 	$is_active     = ! empty( $_POST['is_active'] ) ? 1 : 0;
 	$layout_style = isset( $_POST['layout_style'] ) ? sanitize_key( wp_unslash( $_POST['layout_style'] ) ) : 'paged';
 	$allowed_layout_styles = array( 'paged', 'single_scroll' );
+	$is_scored = ! empty( $_POST['is_scored'] ) ? 1 : 0;
+	$scoring_mode = isset( $_POST['scoring_mode'] ) && is_string( $_POST['scoring_mode'] ) ? wp_unslash( $_POST['scoring_mode'] ) : '';
 	$passing_score = null;
 
-	if ( isset( $_POST['passing_score'] ) ) {
-		if ( ! is_string( $_POST['passing_score'] ) ) {
-			add_settings_error( 'qbp_messages', 'qbp_quiz_passing_score_invalid', __( 'Passing score must be a whole number from 0 to 100, or empty for a quiz that is not scored.', 'quizbank-pro' ), 'error' );
+	if ( $is_scored && ! in_array( $scoring_mode, array( 'overall', 'per_section' ), true ) ) {
+		add_settings_error( 'qbp_messages', 'qbp_quiz_scoring_mode_invalid', __( 'Select a scoring mode for a scored quiz.', 'quizbank-pro' ), 'error' );
+		return;
+	}
+	if ( $is_scored && 'overall' === $scoring_mode ) {
+		$score_input = isset( $_POST['passing_score'] ) && is_string( $_POST['passing_score'] ) ? trim( wp_unslash( $_POST['passing_score'] ) ) : '';
+		if ( ! preg_match( '/\A0*(?:[0-9]|[1-9][0-9]|100)\z/', $score_input ) ) {
+			add_settings_error( 'qbp_messages', 'qbp_quiz_passing_score_invalid', __( 'An overall passing score is required and must be a whole number from 0 to 100.', 'quizbank-pro' ), 'error' );
 			return;
 		}
-
-		$score_input = trim( wp_unslash( $_POST['passing_score'] ) );
-		if ( '' !== $score_input ) {
-			if ( ! preg_match( '/\A0*(?:[0-9]|[1-9][0-9]|100)\z/', $score_input ) ) {
-				add_settings_error( 'qbp_messages', 'qbp_quiz_passing_score_invalid', __( 'Passing score must be a whole number from 0 to 100, or empty for a quiz that is not scored.', 'quizbank-pro' ), 'error' );
-				return;
-			}
-			$passing_score = (int) $score_input;
-		}
+		$passing_score = (int) $score_input;
 	}
+	$scoring_mode = $is_scored ? $scoring_mode : null;
 
 	if ( ! in_array( $layout_style, $allowed_layout_styles, true ) ) {
 		$layout_style = 'paged';
@@ -336,6 +366,28 @@ function qbp_process_quiz_form() {
 	$current_time = current_time( 'mysql', 1 ); // Explicit UTC standard timestamping
 
 	if ( 'edit_quiz' === $quiz_action ) {
+		$sections_table = $wpdb->prefix . 'qbp_quiz_sections';
+		$transaction_started = false;
+		if ( ! $is_scored ) {
+			foreach ( array( $table_name, $sections_table ) as $transaction_table ) {
+				$engine = $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $transaction_table ) );
+				if ( 'innodb' !== strtolower( (string) $engine ) ) {
+					add_settings_error( 'qbp_messages', 'qbp_quiz_update_failed', __( 'Quiz and section tables must support transactions to disable scoring.', 'quizbank-pro' ), 'error' );
+					return;
+				}
+			}
+			if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+				add_settings_error( 'qbp_messages', 'qbp_quiz_update_failed', __( 'Could not start the quiz update transaction.', 'quizbank-pro' ), 'error' );
+				return;
+			}
+			$transaction_started = true;
+			$locked_quiz = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table_name} WHERE id = %d FOR UPDATE", $target_quiz_id ) );
+			if ( ! $locked_quiz || $wpdb->last_error ) {
+				$wpdb->query( 'ROLLBACK' );
+				add_settings_error( 'qbp_messages', 'qbp_quiz_update_failed', __( 'Could not lock the quiz for updating.', 'quizbank-pro' ), 'error' );
+				return;
+			}
+		}
 		$updated = $wpdb->update(
 			$table_name,
 			array(
@@ -343,23 +395,52 @@ function qbp_process_quiz_form() {
 				'title'        => $title,
 				'layout_style' => $layout_style,
 				'quiz_image'   => $quiz_image_url,
+				'is_scored'    => $is_scored,
+				'scoring_mode' => $scoring_mode,
 				'passing_score' => $passing_score,
 				'is_active'    => $is_active,
 				'modified_at'  => $current_time,
 			),
 			array( 'id' => $target_quiz_id ),
-			array( '%d', '%s', '%s', '%s', '%d', '%d', '%s' ),
+			array( '%d', '%s', '%s', '%s', '%d', '%s', '%d', '%d', '%s' ),
 			array( '%d' )
 		);
 
+		if ( false !== $updated && $transaction_started ) {
+			$updated = $wpdb->update(
+				$sections_table,
+				array( 'is_scored' => 0, 'passing_score' => null, 'modified_at' => $current_time ),
+				array( 'quiz_id' => $target_quiz_id ),
+				array( '%d', '%d', '%s' ),
+				array( '%d' )
+			);
+			if ( false !== $updated && false === $wpdb->query( 'COMMIT' ) ) {
+				$updated = false;
+			}
+		}
 		if ( false !== $updated ) {
 			qbp_redirect_to_saved_quiz( $target_quiz_id, 'updated' );
+		}
+		if ( $transaction_started ) {
+			$wpdb->query( 'ROLLBACK' );
 		}
 
 		add_settings_error( 'qbp_messages', 'qbp_quiz_update_failed', __( 'Database update failed.', 'quizbank-pro' ), 'error' );
 		return;
 	}
 
+	$sections_table = $wpdb->prefix . 'qbp_quiz_sections';
+	foreach ( array( $table_name, $sections_table ) as $transaction_table ) {
+		$engine = $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $transaction_table ) );
+		if ( 'innodb' !== strtolower( (string) $engine ) ) {
+			add_settings_error( 'qbp_messages', 'qbp_quiz_failed', __( 'Quiz and section tables must support transactions.', 'quizbank-pro' ), 'error' );
+			return;
+		}
+	}
+	if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+		add_settings_error( 'qbp_messages', 'qbp_quiz_failed', __( 'Could not start the quiz creation transaction.', 'quizbank-pro' ), 'error' );
+		return;
+	}
 	$inserted = $wpdb->insert(
 		$table_name,
 		array(
@@ -367,19 +448,23 @@ function qbp_process_quiz_form() {
 			'title'        => $title,
 			'layout_style' => $layout_style,
 			'quiz_image'   => $quiz_image_url,
+			'is_scored'    => $is_scored,
+			'scoring_mode' => $scoring_mode,
 			'passing_score' => $passing_score,
 			'is_active'    => $is_active,
 			'created_at'   => $current_time,
 			'modified_at'  => $current_time,
 		),
-		array( '%d', '%s', '%s', '%s', '%d', '%d', '%s', '%s' )
+		array( '%d', '%s', '%s', '%s', '%d', '%s', '%d', '%d', '%s', '%s' )
 	);
 
-	if ( $inserted ) {
-		qbp_redirect_to_saved_quiz( (int) $wpdb->insert_id, 'created' );
-	} else {
-		add_settings_error( 'qbp_messages', 'qbp_quiz_failed', __( 'Database insertion failed.', 'quizbank-pro' ), 'error' );
+	$new_quiz_id = $inserted ? (int) $wpdb->insert_id : 0;
+	$section_inserted = $new_quiz_id && $wpdb->insert( $sections_table, array( 'quiz_id' => $new_quiz_id, 'title' => __( 'Section 1', 'quizbank-pro' ), 'is_scored' => 0, 'passing_score' => null, 'is_active' => 1, 'sort_order' => 0, 'created_at' => $current_time, 'modified_at' => $current_time ), array( '%d', '%s', '%d', '%d', '%d', '%d', '%s', '%s' ) );
+	if ( $section_inserted && false !== $wpdb->query( 'COMMIT' ) ) {
+		qbp_redirect_to_saved_quiz( $new_quiz_id, 'created' );
 	}
+	$wpdb->query( 'ROLLBACK' );
+	add_settings_error( 'qbp_messages', 'qbp_quiz_failed', __( 'Quiz and default section could not be created.', 'quizbank-pro' ), 'error' );
 }
 
 function qbp_process_quiz_delete() {

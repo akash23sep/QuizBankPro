@@ -22,6 +22,7 @@ function qbp_execute_database_migrations() {
 	$table_answers   		  = $wpdb->prefix . 'qbp_answers';
 	$table_quizzes   		  = $wpdb->prefix . 'qbp_quizzes';
 	$table_mapping   		  = $wpdb->prefix . 'qbp_quiz_question_mapping';
+	$table_quiz_sections      = $wpdb->prefix . 'qbp_quiz_sections';
 
 	// Schema 1: Quiz Topics Table
 	$sql_quiz_topics = "CREATE TABLE $table_quiz_topics (
@@ -50,6 +51,8 @@ function qbp_execute_database_migrations() {
 		title VARCHAR(255) NOT NULL,
 		quiz_image VARCHAR(255) DEFAULT NULL,
 		layout_style VARCHAR(50) DEFAULT 'paged' NOT NULL,
+		is_scored TINYINT(1) DEFAULT 0 NOT NULL,
+		scoring_mode VARCHAR(50) DEFAULT NULL,
 		passing_score TINYINT(3) DEFAULT NULL,
 		is_active TINYINT(1) DEFAULT 1 NOT NULL,
 		created_at DATETIME NOT NULL,
@@ -87,14 +90,32 @@ function qbp_execute_database_migrations() {
 		KEY question_id_idx (question_id)
 	) $charset_collate;";
 
-	// Schema 6: Composite Many-to-Many Quiz Question Mapping Entry Relation
+	// Schema 6: Sections belonging to a quiz.
+	$sql_quiz_sections = "CREATE TABLE $table_quiz_sections (
+		id BIGINT(20) NOT NULL AUTO_INCREMENT,
+		quiz_id BIGINT(20) NOT NULL,
+		title VARCHAR(255) NOT NULL,
+		is_scored TINYINT(1) DEFAULT 0 NOT NULL,
+		passing_score TINYINT(3) DEFAULT NULL,
+		is_active TINYINT(1) DEFAULT 1 NOT NULL,
+		sort_order INT(11) DEFAULT 0 NOT NULL,
+		created_at DATETIME NOT NULL,
+		modified_at DATETIME NOT NULL,
+		PRIMARY KEY  (id),
+		UNIQUE KEY quiz_section_idx (quiz_id, id),
+		KEY quiz_sort_order_idx (quiz_id, sort_order)
+	) $charset_collate;";
+
+	// Schema 7: Composite Many-to-Many Quiz Question Mapping Entry Relation
 	$sql_mapping = "CREATE TABLE $table_mapping (
 		quiz_id BIGINT(20) NOT NULL,
 		question_id BIGINT(20) NOT NULL,
+		section_id BIGINT(20) DEFAULT NULL,
 		sort_order INT(11) DEFAULT 0 NOT NULL,
 		created_at DATETIME NOT NULL,
 		PRIMARY KEY  (quiz_id, question_id),
 		KEY quiz_id_idx (quiz_id),
+		KEY quiz_section_idx (quiz_id, section_id),
 		KEY question_id_idx (question_id)
 	) $charset_collate;";
 
@@ -104,6 +125,7 @@ function qbp_execute_database_migrations() {
 	dbDelta( $sql_questions );
 	dbDelta( $sql_answers );
 	dbDelta( $sql_quizzes );
+	dbDelta( $sql_quiz_sections );
 	dbDelta( $sql_mapping );
 
 	// =========================================================================
@@ -141,5 +163,37 @@ function qbp_execute_database_migrations() {
 	// 5. Composite Binding: Mapping -> Questions (Clean Association Link Rule)
 	if ( ! in_array( 'fk_qbp_mapping_question', $existing_constraints, true ) ) {
 		$wpdb->query( "ALTER TABLE {$table_mapping} ADD CONSTRAINT fk_qbp_mapping_question FOREIGN KEY (question_id) REFERENCES {$table_questions}(id) ON DELETE CASCADE ON UPDATE CASCADE;" );
+	}
+
+	// Use table-specific names so separate WordPress prefixes do not collide.
+	$sections_quiz_constraint = 'fk_qbp_section_quiz_' . substr( md5( $table_quiz_sections ), 0, 12 );
+	$mapping_section_constraint = 'fk_qbp_mapping_section_' . substr( md5( $table_mapping ), 0, 12 );
+	$section_constraints = array(
+		array(
+			'table' => $table_quiz_sections,
+			'name'  => $sections_quiz_constraint,
+			'sql'   => "ALTER TABLE {$table_quiz_sections} ADD CONSTRAINT {$sections_quiz_constraint} FOREIGN KEY (quiz_id) REFERENCES {$table_quizzes}(id) ON DELETE CASCADE ON UPDATE CASCADE",
+		),
+		array(
+			'table' => $table_mapping,
+			'name'  => $mapping_section_constraint,
+			'sql'   => "ALTER TABLE {$table_mapping} ADD CONSTRAINT {$mapping_section_constraint} FOREIGN KEY (quiz_id, section_id) REFERENCES {$table_quiz_sections}(quiz_id, id) ON DELETE CASCADE ON UPDATE CASCADE",
+		),
+	);
+	foreach ( $section_constraints as $constraint ) {
+		$exists = $wpdb->get_var( $wpdb->prepare(
+			'SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = %s AND TABLE_NAME = %s AND CONSTRAINT_NAME = %s AND CONSTRAINT_TYPE = %s',
+			DB_NAME,
+			$constraint['table'],
+			$constraint['name'],
+			'FOREIGN KEY'
+		) );
+		if ( ! empty( $wpdb->last_error ) ) {
+			error_log( 'QuizBank Pro: Could not check foreign key ' . $constraint['name'] . ': ' . $wpdb->last_error );
+			continue;
+		}
+		if ( 0 === (int) $exists && false === $wpdb->query( $constraint['sql'] ) ) {
+			error_log( 'QuizBank Pro: Could not add foreign key ' . $constraint['name'] . ': ' . $wpdb->last_error );
+		}
 	}
 }

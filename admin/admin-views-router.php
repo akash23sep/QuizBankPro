@@ -151,86 +151,20 @@ function qbp_render_quizzes_page() {
 	$quiz_topics_table = $wpdb->prefix . 'qbp_quiz_topics';
 	$mapping_table = $wpdb->prefix . 'qbp_quiz_question_mapping';
 	$table_questions = $wpdb->prefix . 'qbp_questions';
-
-	// Catch safe mapping submissions
-	if ( isset( $_POST['qbp_map_action'] ) && $_POST['qbp_map_action'] === 'save_mapping' ) {
-		if ( ! isset( $_POST['qbp_map_nonce'] ) || ! wp_verify_nonce( $_POST['qbp_map_nonce'], 'qbp_save_map_verify' ) ) {
-			wp_die( __( 'Security check failed.', 'quizbank-pro' ) );
-		}
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( __( 'Unauthorized access.', 'quizbank-pro' ) );
-		}
-
-		$current_quiz_id = isset( $_POST['target_quiz_id'] ) ? absint( $_POST['target_quiz_id'] ) : 0;
-		$mapping_quiz_id = isset( $_GET['manage_mapping'] ) ? absint( $_GET['manage_mapping'] ) : 0;
-		$quiz_exists = $current_quiz_id && $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$quizzes_table} WHERE id = %d", $current_quiz_id ) );
-		if ( ! $quiz_exists || $mapping_quiz_id !== $current_quiz_id ) {
-			wp_die( __( 'Quiz not found or assignment page does not match the submitted quiz.', 'quizbank-pro' ) );
-		}
-		
-		$assigned_questions = isset( $_POST['assigned_questions_json'] ) ? qbp_parse_mapping_ids( wp_unslash( $_POST['assigned_questions_json'] ) ) : false;
-		$revision = isset( $_POST['qbp_mapping_revision'] ) && is_string( $_POST['qbp_mapping_revision'] ) ? wp_unslash( $_POST['qbp_mapping_revision'] ) : '';
-		$valid = false !== $assigned_questions && isset( $_POST['qbp_mapping_ready'] ) && '1' === $_POST['qbp_mapping_ready'] && preg_match( '/\A[a-f0-9]{64}\z/', $revision );
-		$conflict = false;
-
-		// Refuse to replace mappings unless rollback is supported.
-		$engine = $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $mapping_table ) );
-		$quiz_engine = $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $quizzes_table ) );
-		$transaction_started = $valid && 'innodb' === strtolower( (string) $engine ) && 'innodb' === strtolower( (string) $quiz_engine ) && false !== $wpdb->query( 'START TRANSACTION' );
-		$success = $transaction_started;
-		if ( $success ) {
-			// Serialize concurrent assignment saves for this quiz.
-			$success = (bool) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$quizzes_table} WHERE id = %d FOR UPDATE", $current_quiz_id ) );
-		}
-		if ( $success ) {
-			$current_ids = $wpdb->get_col( $wpdb->prepare( "SELECT question_id FROM {$mapping_table} WHERE quiz_id = %d ORDER BY sort_order ASC, question_id ASC", $current_quiz_id ) );
-			$success = empty( $wpdb->last_error );
-			if ( $success && ! hash_equals( $revision, hash( 'sha256', implode( ',', $current_ids ) ) ) ) {
-				$success = false;
-				$conflict = true;
-			}
-		}
-		if ( $success && $assigned_questions ) {
-			$placeholders = implode( ', ', array_fill( 0, count( $assigned_questions ), '%d' ) );
-			$args = array_merge( array( $current_quiz_id ), $assigned_questions );
-			$allowed_ids = $wpdb->get_col( $wpdb->prepare( "SELECT q.id FROM {$table_questions} q LEFT JOIN {$mapping_table} m ON m.question_id = q.id AND m.quiz_id = %d WHERE (q.is_active = 1 OR m.question_id IS NOT NULL) AND q.id IN ({$placeholders})", $args ) );
-			$success = count( $allowed_ids ) === count( $assigned_questions );
-		}
-		if ( $success ) {
-			$success = false !== $wpdb->delete( $mapping_table, array( 'quiz_id' => $current_quiz_id ), array( '%d' ) );
-		}
-		if ( $success ) {
-			$created_at = current_time( 'mysql', 1 );
-			foreach ( array_chunk( $assigned_questions, 200, true ) as $chunk ) {
-				$values = array();
-				$args = array();
-				foreach ( $chunk as $sort_idx => $q_id ) {
-					$values[] = '(%d, %d, %d, %s)';
-					array_push( $args, $current_quiz_id, (int) $q_id, $sort_idx, $created_at );
-				}
-				$sql = "INSERT INTO {$mapping_table} (quiz_id, question_id, sort_order, created_at) VALUES " . implode( ', ', $values );
-				if ( false === $wpdb->query( $wpdb->prepare( $sql, $args ) ) ) {
-					$success = false;
-					break;
-				}
-			}
-		}
-		if ( $success ) {
-			$success = false !== $wpdb->query( 'COMMIT' );
-		}
-		if ( ! $success && $transaction_started ) {
-			$wpdb->query( 'ROLLBACK' );
-		}
-		if ( $success ) {
-			add_settings_error( 'qbp_messages', 'qbp_map_success', __( 'Quiz question mappings updated successfully!', 'quizbank-pro' ), 'updated' );
-		} else {
-			$message = $conflict ? __( 'Assignments changed since this page was opened. Reload the page and apply your changes again.', 'quizbank-pro' ) : __( 'Assignments could not be saved. Check that the questions are valid and the mapping table supports transactions, then try again.', 'quizbank-pro' );
-			add_settings_error( 'qbp_messages', 'qbp_map_failed', $message, 'error' );
-		}
-	}
+	$sections_table = $wpdb->prefix . 'qbp_quiz_sections';
 
 	// Active navigation assignment mode check
 	$active_quiz_id = isset( $_GET['manage_mapping'] ) ? absint( $_GET['manage_mapping'] ) : 0;
+	if ( $active_quiz_id && isset( $_GET['qbp_section_notice'] ) && is_string( $_GET['qbp_section_notice'] ) ) {
+		$token = sanitize_text_field( wp_unslash( $_GET['qbp_section_notice'] ) );
+		if ( preg_match( '/\A[a-f0-9-]{36}\z/', $token ) ) {
+			$key = 'qbp_section_notice_' . get_current_user_id() . '_' . $token;
+			if ( (int) get_transient( $key ) === $active_quiz_id ) {
+				delete_transient( $key );
+				add_settings_error( 'qbp_messages', 'qbp_map_success', __( 'Section and question assignments saved.', 'quizbank-pro' ), 'updated' );
+			}
+		}
+	}
 
 	// Query lists for context parsing
 	$quiz_topics      = $wpdb->get_results( "SELECT id, quiz_topic_name FROM {$quiz_topics_table} WHERE is_active = 1 ORDER BY quiz_topic_name ASC" );

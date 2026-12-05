@@ -26,11 +26,40 @@ function qbp_activate_plugin() {
 	qbp_execute_database_migrations();
 }
 
+/** Preserve the previous score-based behavior for quizzes created before scoring modes. */
+function qbp_migrate_legacy_quiz_scoring() {
+	if ( get_option( 'qbp_quiz_scoring_migrated' ) ) {
+		return;
+	}
+	global $wpdb;
+	$table = $wpdb->prefix . 'qbp_quizzes';
+	$result = $wpdb->query( "UPDATE {$table} SET is_scored = 1, scoring_mode = 'overall' WHERE is_scored = 0 AND scoring_mode IS NULL AND passing_score IS NOT NULL" );
+	if ( false !== $result ) {
+		update_option( 'qbp_quiz_scoring_migrated', '1', false );
+	}
+}
+add_action( 'init', 'qbp_migrate_legacy_quiz_scoring', 1 );
+
+/** Clear stale section scoring for quizzes already marked unscored. */
+function qbp_clear_unscored_quiz_sections_once() {
+	if ( get_option( 'qbp_unscored_sections_cleared' ) || ! get_option( 'qbp_quiz_scoring_migrated' ) ) {
+		return;
+	}
+	global $wpdb;
+	$quizzes = $wpdb->prefix . 'qbp_quizzes';
+	$sections = $wpdb->prefix . 'qbp_quiz_sections';
+	$result = $wpdb->query( "UPDATE {$sections} s INNER JOIN {$quizzes} q ON q.id = s.quiz_id SET s.is_scored = 0, s.passing_score = NULL WHERE q.is_scored = 0 AND (s.is_scored <> 0 OR s.passing_score IS NOT NULL)" );
+	if ( false !== $result ) {
+		update_option( 'qbp_unscored_sections_cleared', '1', false );
+	}
+}
+add_action( 'init', 'qbp_clear_unscored_quiz_sections_once', 2 );
+
 function qbp_enqueue_admin_assets( $hook_suffix ) {
-	wp_enqueue_style( 'qbp-admin-css', plugin_dir_url( __FILE__ ) . 'admin/css/qbp-admin.css', array(), '1.1.5' );
+	wp_enqueue_style( 'qbp-admin-css', plugin_dir_url( __FILE__ ) . 'admin/css/qbp-admin.css', array(), '1.1.8' );
 
 	if ( in_array( $hook_suffix, array( 'toplevel_page_quizbank-pro', 'quizbank-pro_page_qbp-questions', 'quizbank-pro_page_qbp-quiz-topics', 'quizbank-pro_page_qbp-question-topics' ), true ) ) {
-		wp_enqueue_script( 'qbp-admin-js', plugin_dir_url( __FILE__ ) . 'admin/js/qbp-admin.js', array(), '1.1.5', true );
+		wp_enqueue_script( 'qbp-admin-js', plugin_dir_url( __FILE__ ) . 'admin/js/qbp-admin.js', array(), '1.1.10', true );
 		wp_localize_script(
 			'qbp-admin-js',
 			'qbpAdmin',
@@ -54,6 +83,14 @@ function qbp_enqueue_admin_assets( $hook_suffix ) {
 				'mappingRemoveLabel'      => __( 'Remove question %s', 'quizbank-pro' ),
 				'mappingInactiveText'     => __( 'Inactive', 'quizbank-pro' ),
 				'mappingUnassignedText'   => __( 'Unassigned', 'quizbank-pro' ),
+				'sectionUnsavedText'      => __( 'You have unsaved section changes. Leave without saving?', 'quizbank-pro' ),
+				'sectionAddText'          => __( '+ Add a Section', 'quizbank-pro' ),
+				'sectionDefaultText'      => __( 'Section %s', 'quizbank-pro' ),
+				'sectionInvalidText'      => __( 'Enter a title and a valid passing score for each section before saving.', 'quizbank-pro' ),
+				'sectionDeleteConfirm'    => __( 'Delete section "%s"? Its assigned questions will be removed from this quiz but will remain in the question bank. This change takes effect when you save.', 'quizbank-pro' ),
+				'quizUnscoredConfirm'     => __( 'Making this quiz unscored will clear the scoring flag and passing score for every section when you save. These settings cannot be restored automatically. Continue?', 'quizbank-pro' ),
+				'sectionMovedText'        => __( 'Section %1$s moved to position %2$s of %3$s.', 'quizbank-pro' ),
+				'sectionDragLabel'        => __( 'Drag to reorder section %s', 'quizbank-pro' ),
 			)
 		);
 	}
@@ -63,6 +100,7 @@ add_action( 'admin_enqueue_scripts', 'qbp_enqueue_admin_assets' );
 require_once plugin_dir_path( __FILE__ ) . 'admin/views/admin-menu.php';
 require_once plugin_dir_path( __FILE__ ) . 'admin/controllers/quiz-topics-controller.php';
 require_once plugin_dir_path( __FILE__ ) . 'admin/controllers/quizzes-controller.php';
+require_once plugin_dir_path( __FILE__ ) . 'admin/controllers/section-assignments-controller.php';
 require_once plugin_dir_path( __FILE__ ) . 'admin/controllers/question-topics-controller.php';
 require_once plugin_dir_path( __FILE__ ) . 'admin/controllers/questions-controller.php';
 require_once plugin_dir_path( __FILE__ ) . 'admin/admin-views-router.php';

@@ -9,6 +9,26 @@ document.addEventListener('DOMContentLoaded', function() {
 	const quizPreviewContainer = document.getElementById('qbp-quiz-preview-container');
 	const quizImagePreview = document.getElementById('qbp-quiz-image-preview');
 	const removeQuizImageCheckbox = document.getElementById('remove_quiz_image');
+	const quizScored = document.getElementById('quiz_is_scored');
+	const scoringMode = document.getElementById('scoring_mode');
+	const quizPassingScore = document.getElementById('passing_score');
+	if (quizScored && scoringMode && quizPassingScore) {
+		function syncQuizScoring() {
+			scoringMode.disabled = !quizScored.checked;
+			scoringMode.required = quizScored.checked;
+			const overall = quizScored.checked && scoringMode.value === 'overall';
+			quizPassingScore.disabled = !overall;
+			quizPassingScore.required = overall;
+		}
+		quizScored.addEventListener('change', function() {
+			if (!quizScored.checked && quizScored.dataset.existingQuiz === '1' && window.qbpAdmin && !window.confirm(qbpAdmin.quizUnscoredConfirm)) {
+				quizScored.checked = true;
+			}
+			syncQuizScoring();
+		});
+		scoringMode.addEventListener('change', syncQuizScoring);
+		syncQuizScoring();
+	}
 
 	function restoreQuestionPreview() {
 		if (!previewContainer || !imagePreview) {
@@ -274,23 +294,182 @@ document.addEventListener('DOMContentLoaded', function() {
 	const availableList = document.getElementById('qbp-available-questions');
 	const assignedList = document.getElementById('qbp-assigned-questions');
 	if (mappingForm && availableList && assignedList && window.qbpAdmin && qbpAdmin.mappingNonce) {
-		const jsonField = mappingForm.querySelector('[name="assigned_questions_json"]');
+		const jsonField = mappingForm.querySelector('[name="qbp_sections_json"]');
+		const deletedField = mappingForm.querySelector('[name="qbp_deleted_sections_json"]');
 		const ready = mappingForm.querySelector('[name="qbp_mapping_ready"]');
 		const saveButton = document.getElementById('qbp-save-mapping');
 		const errorBox = document.getElementById('qbp-mapping-error');
 		const retryButton = document.getElementById('qbp-mapping-retry');
 		const quizId = mappingForm.querySelector('[name="target_quiz_id"]').value;
+		const activeField = mappingForm.querySelector('[name="qbp_active_section"]');
+		const tabs = document.querySelector('.qbp-section-tabs');
+		const title = document.getElementById('qbp-section-title');
+		const active = document.getElementById('qbp-section-active');
+		const scored = document.getElementById('qbp-section-scored');
+		const score = document.getElementById('qbp-section-score');
+		const sectionScoringEnabled = mappingForm.dataset.sectionScoringEnabled === '1';
+		const deleteSection = document.getElementById('qbp-section-delete');
+		const moveLeft = document.getElementById('qbp-section-move-left');
+		const moveRight = document.getElementById('qbp-section-move-right');
+		const orderStatus = document.getElementById('qbp-section-order-status');
+		let submitting = false;
 		const columns = {};
 		let assigned = [];
+		let sections = [];
+		let deletedSections = [];
+		let draggedSection = null;
+		let currentSection = null;
+		let newCounter = 0;
 		let generation = 0;
 		let dragged = null;
 		let valid = mappingForm.dataset.loadFailed !== '1';
 		try {
-			assigned = JSON.parse(jsonField.value);
-			if (!Array.isArray(assigned)) valid = false;
+			sections = JSON.parse(jsonField.value);
+			deletedSections = JSON.parse(deletedField.value);
+			if (!Array.isArray(sections) || !sections.length || !sections.every(section => section && typeof section.key === 'string' && Array.isArray(section.questions))) valid = false;
+			if (!Array.isArray(deletedSections)) valid = false;
 		} catch (error) {
 			valid = false;
 		}
+		sections.forEach(section => { const match = /^new-(\d+)$/.exec(section.key); if (match) newCounter = Math.max(newCounter, Number(match[1])); });
+		currentSection = sections.find(section => section.key === activeField.value) || sections[0];
+		if (currentSection) assigned = currentSection.questions;
+		let initialSnapshot = JSON.stringify([sections, deletedSections]);
+		let draftAlreadySubmitted = mappingForm.dataset.submitted === '1';
+		function saveCurrent() {
+			if (!currentSection) return;
+			currentSection.title = title.value;
+			currentSection.active = active.checked;
+			currentSection.scored = scored.checked;
+			currentSection.score = score.value;
+			currentSection.questions = assigned;
+			jsonField.value = JSON.stringify(sections);
+			deletedField.value = JSON.stringify(deletedSections);
+		}
+		function snapshot() { saveCurrent(); return JSON.stringify([sections, deletedSections]); }
+		function syncScore() {
+			scored.disabled = !sectionScoringEnabled;
+			score.disabled = !sectionScoringEnabled || !scored.checked;
+		}
+		function renderTabs() {
+			tabs.textContent = '';
+			sections.forEach(section => {
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'nav-tab qbp-section-tab' + (section === currentSection ? ' nav-tab-active' : '');
+				button.draggable = valid;
+				button.dataset.sectionKey = section.key;
+				button.textContent = section.title.trim() || qbpAdmin.sectionDefaultText.replace('%s', String(sections.indexOf(section) + 1));
+				button.title = qbpAdmin.sectionDragLabel.replace('%s', button.textContent);
+				if (section === currentSection) button.setAttribute('aria-current', 'page');
+				button.addEventListener('click', function() { if (section !== currentSection) { saveCurrent(); selectSection(section); } });
+				button.addEventListener('dragstart', function(event) {
+					draggedSection = section;
+					event.dataTransfer.effectAllowed = 'move';
+					event.dataTransfer.setData('text/plain', section.key);
+					button.classList.add('is-dragging');
+				});
+				button.addEventListener('dragover', function(event) {
+					if (!draggedSection || draggedSection === section) return;
+					event.preventDefault();
+					const after = event.clientX > button.getBoundingClientRect().left + button.offsetWidth / 2;
+					button.classList.toggle('is-drop-before', !after);
+					button.classList.toggle('is-drop-after', after);
+				});
+				button.addEventListener('dragleave', function() { button.classList.remove('is-drop-before', 'is-drop-after'); });
+				button.addEventListener('drop', function(event) {
+					if (!draggedSection || draggedSection === section) return;
+					event.preventDefault();
+					const after = event.clientX > button.getBoundingClientRect().left + button.offsetWidth / 2;
+					const moving = draggedSection;
+					draggedSection = null;
+					const remaining = sections.filter(item => item !== moving);
+					moveSection(moving, remaining.indexOf(section) + (after ? 1 : 0));
+				});
+				button.addEventListener('dragend', function() {
+					draggedSection = null;
+					tabs.querySelectorAll('.qbp-section-tab').forEach(tab => tab.classList.remove('is-dragging', 'is-drop-before', 'is-drop-after'));
+				});
+				tabs.appendChild(button);
+			});
+			const add = document.createElement('button');
+			add.type = 'button';
+			add.className = 'nav-tab';
+			add.textContent = qbpAdmin.sectionAddText;
+			add.addEventListener('click', function() {
+				saveCurrent();
+				const section = { key: 'new-' + (++newCounter), title: qbpAdmin.sectionDefaultText.replace('%s', String(sections.length + 1)), active: true, scored: false, score: '', questions: [] };
+				sections.push(section);
+				selectSection(section);
+			});
+			tabs.appendChild(add);
+			updateSectionControls();
+		}
+		function updateSectionControls() {
+			const index = sections.indexOf(currentSection);
+			deleteSection.disabled = !valid || sections.length <= 1;
+			moveLeft.disabled = !valid || index <= 0;
+			moveRight.disabled = !valid || index < 0 || index >= sections.length - 1;
+		}
+		function moveSection(section, targetIndex, focusButton) {
+			const oldIndex = sections.indexOf(section);
+			if (oldIndex < 0 || targetIndex < 0 || targetIndex >= sections.length || oldIndex === targetIndex) return;
+			saveCurrent();
+			sections.splice(oldIndex, 1);
+			sections.splice(targetIndex, 0, section);
+			saveCurrent();
+			renderTabs();
+			orderStatus.textContent = qbpAdmin.sectionMovedText.replace('%1$s', section.title).replace('%2$s', String(targetIndex + 1)).replace('%3$s', String(sections.length));
+			if (focusButton) {
+				if (!focusButton.disabled) focusButton.focus();
+				else (focusButton === moveLeft ? moveRight : moveLeft).focus();
+			}
+		}
+		moveLeft.addEventListener('click', function() { moveSection(currentSection, sections.indexOf(currentSection) - 1, moveLeft); });
+		moveRight.addEventListener('click', function() { moveSection(currentSection, sections.indexOf(currentSection) + 1, moveRight); });
+		deleteSection.addEventListener('click', function() {
+			if (!valid || sections.length <= 1) return;
+			saveCurrent();
+			if (!window.confirm(qbpAdmin.sectionDeleteConfirm.replace('%s', currentSection.title))) return;
+			const index = sections.indexOf(currentSection);
+			if (/^[1-9][0-9]*$/.test(currentSection.key)) deletedSections.push(currentSection.key);
+			sections.splice(index, 1);
+			selectSection(sections[Math.min(index, sections.length - 1)]);
+		});
+		function selectSection(section) {
+			currentSection = section;
+			activeField.value = section.key;
+			assigned = section.questions;
+			title.value = section.title;
+			active.checked = section.active;
+			scored.checked = section.scored;
+			score.value = section.score;
+			syncScore();
+			renderTabs();
+			Object.values(columns).forEach(column => { column.page = 1; column.topic = ''; column.topicSelect.value = ''; });
+			refresh();
+		}
+		title.addEventListener('input', function() { saveCurrent(); renderTabs(); });
+		active.addEventListener('change', saveCurrent);
+		scored.addEventListener('change', function() { syncScore(); saveCurrent(); });
+		score.addEventListener('input', saveCurrent);
+		mappingForm.addEventListener('submit', function(event) {
+			saveCurrent();
+			const invalid = sections.find(section => !section.title.trim() || section.title.trim().length > 255 || (section.scored && section.score.trim() && !/^0*(?:[0-9]|[1-9][0-9]|100)$/.test(section.score.trim())));
+			if (invalid) {
+				event.preventDefault();
+				selectSection(invalid);
+				window.alert(qbpAdmin.sectionInvalidText);
+				return;
+			}
+			submitting = true;
+		});
+		window.addEventListener('beforeunload', function(event) {
+			if (!submitting && (draftAlreadySubmitted || snapshot() !== initialSnapshot)) {
+				event.preventDefault();
+				event.returnValue = '';
+			}
+		});
 
 		['available', 'assigned'].forEach(name => {
 			const pagination = mappingForm.querySelector('.qbp-mapping-pagination[data-column="' + name + '"]');
@@ -386,7 +565,9 @@ document.addEventListener('DOMContentLoaded', function() {
 			column.failed = false;
 			column.list.setAttribute('aria-busy', 'true');
 			setControls();
-			const body = new URLSearchParams({ action: 'qbp_mapping_page', nonce: qbpAdmin.mappingNonce, quiz_id: quizId, column: name, page_number: String(column.page), topic_id: column.topic, ids: JSON.stringify(assigned) });
+			const excluded = sections.flatMap(section => section.questions);
+			const sectionId = /^\d+$/.test(currentSection.key) ? currentSection.key : '0';
+			const body = new URLSearchParams({ action: 'qbp_mapping_page', nonce: qbpAdmin.mappingNonce, quiz_id: quizId, section_id: sectionId, column: name, page_number: String(column.page), topic_id: column.topic, ids: JSON.stringify(assigned), excluded_ids: JSON.stringify(excluded) });
 			try {
 				const response = await fetch(qbpAdmin.ajaxUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' }, body: body.toString() });
 				const result = await response.json();
@@ -410,7 +591,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 		function refresh() {
 			generation++;
-			jsonField.value = JSON.stringify(assigned);
+			saveCurrent();
 			load('available');
 			load('assigned');
 		}
@@ -481,7 +662,7 @@ document.addEventListener('DOMContentLoaded', function() {
 			dragged = null;
 		});
 		retryButton.addEventListener('click', function() { if (valid) refresh(); });
-		if (valid) refresh();
+		if (valid) selectSection(currentSection);
 	}
 	if (!container || !addBtn) {
 		return;

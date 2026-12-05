@@ -45,13 +45,14 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
     if ( isset( $_GET['quiz_id'] ) && $is_edit_page ) {
         $target_quiz_id = absint( wp_unslash( $_GET['quiz_id'] ) );
         if ( $target_quiz_id ) {
-            $edit_quiz = $wpdb->get_row( $wpdb->prepare( "SELECT id, title, quiz_topic_id, layout_style, quiz_image, passing_score, is_active FROM {$quizzes_table} WHERE id = %d", $target_quiz_id ) );
+            $edit_quiz = $wpdb->get_row( $wpdb->prepare( "SELECT id, title, quiz_topic_id, layout_style, quiz_image, is_scored, scoring_mode, passing_score, is_active FROM {$quizzes_table} WHERE id = %d", $target_quiz_id ) );
             $is_edit_mode = (bool) $edit_quiz;
         }
     }
 
     if ( $is_mapping_page && $active_quiz_id ) {
-        $target_title = $wpdb->get_var( $wpdb->prepare( "SELECT title FROM {$quizzes_table} WHERE id = %d", $active_quiz_id ) );
+        $mapping_quiz = $wpdb->get_row( $wpdb->prepare( "SELECT title, is_scored, scoring_mode FROM {$quizzes_table} WHERE id = %d", $active_quiz_id ) );
+        $target_title = $mapping_quiz ? $mapping_quiz->title : null;
     }
 
     if ( $is_edit_mode && isset( $_GET['qbp_notice'] ) && is_string( $_GET['qbp_notice'] ) ) {
@@ -74,12 +75,16 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
     $form_title = $is_edit_mode ? $edit_quiz->title : '';
     $form_topic_id = $is_edit_mode ? (int) $edit_quiz->quiz_topic_id : 0;
     $form_passing_score = $is_edit_mode && null !== $edit_quiz->passing_score ? (string) $edit_quiz->passing_score : '';
+    $form_is_scored = $is_edit_mode ? (int) $edit_quiz->is_scored : 0;
+    $form_scoring_mode = $is_edit_mode && null !== $edit_quiz->scoring_mode ? $edit_quiz->scoring_mode : '';
     $form_is_active = $is_edit_mode ? (int) $edit_quiz->is_active : 1;
     $form_layout_style = $is_edit_mode ? $edit_quiz->layout_style : 'paged';
     if ( $submitted_quiz_form ) {
         $form_title = isset( $_POST['quiz_title'] ) && is_string( $_POST['quiz_title'] ) ? sanitize_text_field( wp_unslash( $_POST['quiz_title'] ) ) : '';
         $form_topic_id = isset( $_POST['quiz_topic_id'] ) ? absint( $_POST['quiz_topic_id'] ) : 0;
         $form_passing_score = isset( $_POST['passing_score'] ) && is_string( $_POST['passing_score'] ) ? wp_unslash( $_POST['passing_score'] ) : '';
+        $form_is_scored = ! empty( $_POST['is_scored'] ) ? 1 : 0;
+        $form_scoring_mode = isset( $_POST['scoring_mode'] ) && is_string( $_POST['scoring_mode'] ) ? sanitize_key( wp_unslash( $_POST['scoring_mode'] ) ) : '';
         $form_is_active = ! empty( $_POST['is_active'] ) ? 1 : 0;
         $form_layout_style = isset( $_POST['layout_style'] ) && is_string( $_POST['layout_style'] ) ? sanitize_key( wp_unslash( $_POST['layout_style'] ) ) : 'paged';
     }
@@ -91,26 +96,84 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
     <?php elseif ( $is_mapping_page || $is_edit_page || $is_add_page ) : ?>
         <div class="qbp-quiz-form-page<?php echo $is_mapping_page ? ' qbp-mapping-page' : ''; ?>">
             <?php if ( $is_mapping_page ) :
-                $mapped_ids = $wpdb->get_col( $wpdb->prepare( "SELECT question_id FROM {$mapping_table} WHERE quiz_id = %d ORDER BY sort_order ASC, question_id ASC", $active_quiz_id ) );
+                $sections_table = $wpdb->prefix . 'qbp_quiz_sections';
+                $section_scoring_enabled = ! empty( $mapping_quiz->is_scored ) && 'per_section' === $mapping_quiz->scoring_mode;
+                $sections = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$sections_table} WHERE quiz_id = %d ORDER BY sort_order, id", $active_quiz_id ) );
                 $mapping_load_failed = ! empty( $wpdb->last_error );
-                $mapped_ids = array_map( 'strval', (array) $mapped_ids );
+                $mapping_rows = $wpdb->get_results( $wpdb->prepare( "SELECT section_id, question_id FROM {$mapping_table} WHERE quiz_id = %d ORDER BY sort_order, question_id", $active_quiz_id ) );
+                $mapping_load_failed = $mapping_load_failed || ! empty( $wpdb->last_error );
+                $mapping_revision = qbp_get_section_revision( $active_quiz_id, array( 'is_scored' => $mapping_quiz->is_scored, 'scoring_mode' => $mapping_quiz->scoring_mode ) );
+                $mapping_load_failed = $mapping_load_failed || false === $mapping_revision;
+                $section_drafts = array();
+                foreach ( (array) $sections as $section ) {
+                    $section_drafts[] = array( 'key' => (string) $section->id, 'title' => $section->title, 'active' => (bool) $section->is_active, 'scored' => (bool) $section->is_scored, 'score' => null === $section->passing_score ? '' : (string) $section->passing_score, 'questions' => array() );
+                }
+                if ( ! $section_drafts ) {
+                    $section_drafts[] = array( 'key' => 'new-1', 'title' => __( 'Section 1', 'quizbank-pro' ), 'active' => true, 'scored' => false, 'score' => '', 'questions' => array() );
+                }
+                $draft_indexes = array();
+                foreach ( $section_drafts as $index => $draft ) {
+                    $draft_indexes[ $draft['key'] ] = $index;
+                }
+                foreach ( (array) $mapping_rows as $row ) {
+                    $key = null === $row->section_id ? $section_drafts[0]['key'] : (string) $row->section_id;
+                    if ( ! isset( $draft_indexes[ $key ] ) ) {
+                        $mapping_load_failed = true;
+                        continue;
+                    }
+                    $section_drafts[ $draft_indexes[ $key ] ]['questions'][] = (string) $row->question_id;
+                }
+                $requested_section = isset( $_GET['section_id'] ) ? (string) absint( $_GET['section_id'] ) : '';
+                $active_key = isset( $draft_indexes[ $requested_section ] ) ? $requested_section : $section_drafts[0]['key'];
+                $submitted_draft = isset( $_POST['qbp_sections_json'] ) && is_string( $_POST['qbp_sections_json'] ) ? qbp_parse_sections_draft( wp_unslash( $_POST['qbp_sections_json'] ), false ) : false;
+                $deleted_draft = isset( $_POST['qbp_deleted_sections_json'] ) ? qbp_parse_mapping_ids( wp_unslash( $_POST['qbp_deleted_sections_json'] ) ) : array();
+                if ( false !== $submitted_draft ) {
+                    $section_drafts = $submitted_draft;
+                    $active_key = isset( $_POST['qbp_active_section'] ) && is_string( $_POST['qbp_active_section'] ) ? wp_unslash( $_POST['qbp_active_section'] ) : $section_drafts[0]['key'];
+                    if ( isset( $_POST['qbp_mapping_revision'] ) && is_string( $_POST['qbp_mapping_revision'] ) && preg_match( '/\A[a-f0-9]{64}\z/', $_POST['qbp_mapping_revision'] ) ) {
+                        $mapping_revision = wp_unslash( $_POST['qbp_mapping_revision'] );
+                    }
+                }
+                if ( empty( $mapping_quiz->is_scored ) ) {
+                    foreach ( $section_drafts as &$section_draft ) {
+                        $section_draft['scored'] = false;
+                        $section_draft['score'] = '';
+                    }
+                    unset( $section_draft );
+                }
                 $question_topics_table = $wpdb->prefix . 'qbp_question_topics';
                 $mapping_topics = $wpdb->get_results( "SELECT id, question_topic_name, is_active FROM {$question_topics_table} ORDER BY question_topic_name ASC, id ASC" );
                 $mapping_load_failed = $mapping_load_failed || ! empty( $wpdb->last_error );
+                $draft_load_failed = ( isset( $_POST['qbp_sections_json'] ) && false === $submitted_draft ) || false === $deleted_draft;
                 ?>
                 <div class="form-wrap qbp-mapping-form">
                     <h2><?php printf( esc_html__( 'Manage Question Assignment: %s', 'quizbank-pro' ), esc_html( $target_title ) ); ?></h2>
+                    <nav class="qbp-section-tabs" aria-label="<?php esc_attr_e( 'Quiz sections', 'quizbank-pro' ); ?>"></nav>
+                    <p class="description"><?php esc_html_e( 'Drag section tabs to reorder them, or use the move buttons in the section settings. Save to apply changes.', 'quizbank-pro' ); ?></p>
+                    <span id="qbp-section-order-status" class="screen-reader-text" role="status" aria-live="polite"></span>
                     <?php if ( $mapping_load_failed ) : ?><div class="notice notice-error inline"><p><?php esc_html_e( 'Questions could not be loaded. Assignments cannot be saved; please try again.', 'quizbank-pro' ); ?></p></div><?php endif; ?>
-                    <form method="POST" action="" id="qbp-mapping-form" data-load-failed="<?php echo $mapping_load_failed ? '1' : '0'; ?>">
+                    <?php if ( $draft_load_failed ) : ?><div class="notice notice-error inline"><p><?php esc_html_e( 'The submitted draft could not be restored. Saving is disabled to protect existing assignments; reload the page to continue.', 'quizbank-pro' ); ?></p></div><?php endif; ?>
+                    <form method="POST" action="" id="qbp-mapping-form" data-section-scoring-enabled="<?php echo $section_scoring_enabled ? '1' : '0'; ?>" data-load-failed="<?php echo $mapping_load_failed || $draft_load_failed ? '1' : '0'; ?>" data-submitted="<?php echo isset( $_POST['qbp_sections_json'] ) ? '1' : '0'; ?>">
                         <?php wp_nonce_field( 'qbp_save_map_verify', 'qbp_map_nonce' ); ?>
                         <input type="hidden" name="qbp_map_action" value="save_mapping">
                         <input type="hidden" name="target_quiz_id" value="<?php echo esc_attr( $active_quiz_id ); ?>">
+                        <input type="hidden" name="qbp_active_section" value="<?php echo esc_attr( $active_key ); ?>">
                         <input type="hidden" name="qbp_mapping_ready" value="0">
-                        <input type="hidden" name="qbp_mapping_revision" value="<?php echo esc_attr( hash( 'sha256', implode( ',', $mapped_ids ) ) ); ?>">
-                        <input type="hidden" name="assigned_questions_json" value="<?php echo esc_attr( wp_json_encode( $mapped_ids ) ); ?>">
+                        <input type="hidden" name="qbp_mapping_revision" value="<?php echo esc_attr( $mapping_revision ); ?>">
+                        <input type="hidden" name="qbp_sections_json" value="<?php echo esc_attr( wp_json_encode( $section_drafts ) ); ?>">
+                        <input type="hidden" name="qbp_deleted_sections_json" value="<?php echo esc_attr( wp_json_encode( false === $deleted_draft ? array() : $deleted_draft ) ); ?>">
+                        <div class="qbp-section-settings">
+	                            <div><label for="qbp-section-title"><?php esc_html_e( 'Section title', 'quizbank-pro' ); ?></label><input id="qbp-section-title" name="section_title" type="text" maxlength="255" required value=""></div>
+	                            <div><label for="qbp-section-active"><input id="qbp-section-active" name="section_is_active" type="checkbox" value="1" aria-describedby="qbp-section-active-description"> <?php esc_html_e( 'Is active', 'quizbank-pro' ); ?></label><span class="description" id="qbp-section-active-description"><?php esc_html_e( 'Inactive sections and their questions are hidden from the public quiz and excluded from results.', 'quizbank-pro' ); ?></span></div>
+	                            <div><label for="qbp-section-scored"><input id="qbp-section-scored" name="section_is_scored" type="checkbox" value="1" disabled aria-describedby="qbp-section-scored-description"> <?php esc_html_e( 'Is scored', 'quizbank-pro' ); ?></label><span class="description" id="qbp-section-scored-description"><?php echo esc_html( $section_scoring_enabled ? __( 'Choose whether this section is scored. Section settings are available because the quiz uses Per section scoring.', 'quizbank-pro' ) : ( ! empty( $mapping_quiz->is_scored ) ? __( 'Unavailable in Overall mode; saved section scoring settings are preserved.', 'quizbank-pro' ) : __( 'Unavailable for an unscored quiz. Saving a quiz as unscored clears all section scoring settings. Enable scoring and choose Per section to configure them.', 'quizbank-pro' ) ) ); ?></span></div>
+	                            <div><label for="qbp-section-score"><?php esc_html_e( 'Passing score (%)', 'quizbank-pro' ); ?></label><input id="qbp-section-score" name="section_passing_score" type="text" inputmode="numeric" pattern="0*(?:[0-9]|[1-9][0-9]|100)" value="" disabled aria-describedby="qbp-section-score-description"><span class="description" id="qbp-section-score-description"><?php esc_html_e( 'Enter a whole number from 0 to 100 for each scored section. A section may be saved without a score, but the public quiz cannot produce a pass/fail verdict until one is set.', 'quizbank-pro' ); ?></span></div>
+	                            <div class="qbp-section-actions"><button type="button" class="button" id="qbp-section-move-left"><?php esc_html_e( 'Move section left', 'quizbank-pro' ); ?></button><button type="button" class="button" id="qbp-section-move-right"><?php esc_html_e( 'Move section right', 'quizbank-pro' ); ?></button><button type="button" class="button qbp-section-delete" id="qbp-section-delete" aria-describedby="qbp-section-delete-help"><?php esc_html_e( 'Delete Section', 'quizbank-pro' ); ?></button><span class="description" id="qbp-section-delete-help"><?php esc_html_e( 'A quiz must have at least one section. Changes apply when saved.', 'quizbank-pro' ); ?></span></div>
+	                        </div>
+	                        <p class="description"><?php esc_html_e( 'In Per section mode, every active scored section needs a passing score and at least one answerable question for a public pass/fail result. Unscored and inactive sections do not affect the verdict.', 'quizbank-pro' ); ?></p>
+	                        <p class="description"><?php esc_html_e( 'Questions assigned to another section are unavailable here. Remove them there before adding them to this section.', 'quizbank-pro' ); ?></p>
                         <p class="description"><?php esc_html_e( 'Add or remove questions, then drag assigned questions or use the arrows to change their order. Save to apply your changes.', 'quizbank-pro' ); ?></p>
                         <p class="description"><?php esc_html_e( 'Drag questions within a page, or use the arrows to move them across pages.', 'quizbank-pro' ); ?></p>
-                        <p class="description"><?php esc_html_e( 'When filtering assigned questions, arrows move a question in the full quiz order, including questions hidden by the filter. Dragging moves it relative to the visible target in that full order.', 'quizbank-pro' ); ?></p>
+                        <p class="description"><?php esc_html_e( 'When filtering assigned questions, arrows move a question in the full section order, including questions hidden by the filter. Dragging moves it relative to the visible target in that full order.', 'quizbank-pro' ); ?></p>
                         <noscript><p class="notice notice-error inline"><?php esc_html_e( 'JavaScript is required to edit assignments.', 'quizbank-pro' ); ?></p></noscript>
                         <div id="qbp-mapping-error" class="notice notice-error inline" role="alert" hidden><p></p><p><button type="button" class="button" id="qbp-mapping-retry"><?php esc_html_e( 'Retry loading questions', 'quizbank-pro' ); ?></button></p></div>
                         <div class="qbp-mapping-columns">
@@ -138,7 +201,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                             </section>
                         </div>
                         <div class="qbp-quiz-form-actions">
-                            <button type="submit" class="button button-primary" id="qbp-save-mapping" disabled><?php esc_html_e( 'Save Assignments', 'quizbank-pro' ); ?></button>
+                            <button type="submit" class="button button-primary" id="qbp-save-mapping" disabled><?php esc_html_e( 'Save Sections and Assignments', 'quizbank-pro' ); ?></button>
                             <a href="<?php echo esc_url( $list_url ); ?>" class="button button-secondary"><?php esc_html_e( 'Back to Manage Quizzes', 'quizbank-pro' ); ?></a>
                         </div>
                     </form>
@@ -174,11 +237,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                                 <p><?php esc_html_e( 'Groups this quiz under one of your active Quiz Topics.', 'quizbank-pro' ); ?></p>
                             </div>
 
-                            <div class="form-field">
-                                <label for="passing_score"><?php esc_html_e( 'Passing Score (%)', 'quizbank-pro' ); ?></label>
-                                <input type="text" inputmode="numeric" pattern="0*(?:[0-9]|[1-9][0-9]|100)" name="passing_score" id="passing_score" value="<?php echo esc_attr( $form_passing_score ); ?>" aria-describedby="passing_score_description">
-                                <p id="passing_score_description"><?php esc_html_e( 'Enter a whole number from 0 to 100. Leave empty if the quiz is not scored.', 'quizbank-pro' ); ?></p>
-                            </div>
+                            <?php include __DIR__ . '/quiz-scoring-fields.php'; ?>
 
                             <div class="form-field">
                                 <label for="quiz_is_active">
@@ -247,11 +306,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                                 <p><?php esc_html_e( 'Groups this quiz under one of your active Quiz Topics.', 'quizbank-pro' ); ?></p>
                             </div>
 
-                            <div class="form-field">
-                                <label for="passing_score"><?php esc_html_e( 'Passing Score (%)', 'quizbank-pro' ); ?></label>
-                                <input type="text" inputmode="numeric" pattern="0*(?:[0-9]|[1-9][0-9]|100)" name="passing_score" id="passing_score" value="<?php echo esc_attr( $form_passing_score ); ?>" aria-describedby="passing_score_description">
-                                <p id="passing_score_description"><?php esc_html_e( 'Enter a whole number from 0 to 100. Leave empty if the quiz is not scored.', 'quizbank-pro' ); ?></p>
-                            </div>
+                            <?php include __DIR__ . '/quiz-scoring-fields.php'; ?>
 
                             <div class="form-field">
                                 <label for="quiz_is_active">
