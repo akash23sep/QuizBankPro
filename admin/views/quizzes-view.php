@@ -45,7 +45,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
     if ( isset( $_GET['quiz_id'] ) && $is_edit_page ) {
         $target_quiz_id = absint( wp_unslash( $_GET['quiz_id'] ) );
         if ( $target_quiz_id ) {
-            $edit_quiz = $wpdb->get_row( $wpdb->prepare( "SELECT id, title, quiz_topic_id, layout_style, quiz_image, is_scored, scoring_mode, passing_score, is_active FROM {$quizzes_table} WHERE id = %d", $target_quiz_id ) );
+            $edit_quiz = $wpdb->get_row( $wpdb->prepare( "SELECT id, title, quiz_topic_id, layout_style, quiz_image, is_scored, scoring_mode, passing_score, is_active, quiz_settings FROM {$quizzes_table} WHERE id = %d", $target_quiz_id ) );
             $is_edit_mode = (bool) $edit_quiz;
         }
     }
@@ -79,6 +79,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
     $form_scoring_mode = $is_edit_mode && null !== $edit_quiz->scoring_mode ? $edit_quiz->scoring_mode : '';
     $form_is_active = $is_edit_mode ? (int) $edit_quiz->is_active : 1;
     $form_layout_style = $is_edit_mode ? $edit_quiz->layout_style : 'paged';
+    $form_quiz_settings = qbp_get_quiz_settings( $edit_quiz );
     if ( $submitted_quiz_form ) {
         $form_title = isset( $_POST['quiz_title'] ) && is_string( $_POST['quiz_title'] ) ? sanitize_text_field( wp_unslash( $_POST['quiz_title'] ) ) : '';
         $form_topic_id = isset( $_POST['quiz_topic_id'] ) ? absint( $_POST['quiz_topic_id'] ) : 0;
@@ -87,6 +88,10 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
         $form_scoring_mode = isset( $_POST['scoring_mode'] ) && is_string( $_POST['scoring_mode'] ) ? sanitize_key( wp_unslash( $_POST['scoring_mode'] ) ) : '';
         $form_is_active = ! empty( $_POST['is_active'] ) ? 1 : 0;
         $form_layout_style = isset( $_POST['layout_style'] ) && is_string( $_POST['layout_style'] ) ? sanitize_key( wp_unslash( $_POST['layout_style'] ) ) : 'paged';
+        $submitted_settings = isset( $_POST['qbp_quiz_settings'] ) && is_array( $_POST['qbp_quiz_settings'] ) ? qbp_sanitize_quiz_settings( wp_unslash( $_POST['qbp_quiz_settings'] ) ) : false;
+        if ( false !== $submitted_settings ) {
+            $form_quiz_settings = $submitted_settings;
+        }
     }
     ?>
 
@@ -271,6 +276,8 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                                 <p class="description"><?php esc_html_e( 'Upload a new image to replace the current quiz image.', 'quizbank-pro' ); ?></p>
                             </div>
 
+                            <?php include __DIR__ . '/quiz-settings-fields.php'; ?>
+
                             <div style="display:flex; gap:10px; align-items:center;">
                                 <?php submit_button( __( 'Update Quiz', 'quizbank-pro' ), 'primary', 'submit', false ); ?>
                                 <a href="<?php echo esc_url( admin_url( 'admin.php?page=quizbank-pro' ) ); ?>" class="button button-secondary"><?php esc_html_e( 'Cancel', 'quizbank-pro' ); ?></a>
@@ -334,6 +341,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                                 <p class="description"><?php esc_html_e( 'Supports PNG, JPG, or GIF images for quiz dashboard and frontend display usage.', 'quizbank-pro' ); ?></p>
                             </div>
 
+                            <?php include __DIR__ . '/quiz-settings-fields.php'; ?>
 
                             <div class="qbp-quiz-form-actions">
                                 <?php submit_button( __( 'Create Quiz', 'quizbank-pro' ), 'primary', 'submit', false ); ?>

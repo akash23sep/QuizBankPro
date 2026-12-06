@@ -242,6 +242,22 @@
 	margin-top: 20px;
 }
 
+.qbp-quiz-settings {
+	margin: 0 0 15px;
+	padding: 15px;
+	background: #f6f7f7;
+	border: 1px solid #ccd0d4;
+	border-radius: 3px;
+}
+
+.qbp-quiz-settings h3 {
+	margin: 0 0 12px;
+}
+
+.qbp-quiz-settings .form-field:last-child {
+	margin-bottom: 0;
+}
+
 .qbp-quizzes-table-container {
 	width: 100%;
 	overflow-x: auto;

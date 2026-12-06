@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', function() {
 		const storageKey = 'qbp_progress_u' + (quiz.dataset.userId || '0') + '_q' + (quiz.dataset.quizId || window.location.pathname);
 		const versionKey = storageKey + '_version';
 		const fingerprint = quiz.dataset.quizFingerprint;
+		const autoCheck = quiz.dataset.showCheckAnswerButton === '0';
 		const maxAge = 30 * 24 * 60 * 60 * 1000;
 		let current = 0;
 		let visited = new Set();
@@ -267,6 +268,11 @@ document.addEventListener('DOMContentLoaded', function() {
 			question.querySelector('[data-action="next"]').disabled = false;
 			return true;
 		}
+		function readyForAutoCheck(question, selectedCount) {
+			const input = question.querySelector('.qbp-answer input');
+			const required = input && input.type === 'checkbox' ? Number(question.dataset.correctCount) : 1;
+			return autoCheck && Number.isInteger(required) && required > 0 && selectedCount >= required;
+		}
 		function applyProgress(saved, focusHeading) {
 			clearQuestions();
 			visited = new Set(saved.visitedQuestionIds || []);
@@ -280,7 +286,7 @@ document.addEventListener('DOMContentLoaded', function() {
 				inputs.forEach(function(input) { input.checked = selected.has(input.value); });
 				const matched = inputs.filter(function(input) { return input.checked; }).length;
 				question.querySelector('[data-action="check"]').disabled = matched === 0;
-				if (answer.checked && matched === selected.size && matched > 0) { evaluate(question); }
+				if (matched === selected.size && matched > 0 && (answer.checked || readyForAutoCheck(question, matched))) { evaluate(question); }
 			});
 			const unanswered = questions.findIndex(function(question) { return question.dataset.answered !== '1'; });
 			let index = questions.findIndex(function(question) { return question.dataset.questionId === saved.currentQuestionId; });
@@ -357,7 +363,9 @@ document.addEventListener('DOMContentLoaded', function() {
 			const check = question.querySelector('[data-action="check"]');
 			question.addEventListener('change', function(event) {
 				if (!event.target.matches('.qbp-answer input') || question.dataset.answered === '1') { return; }
-				check.disabled = !question.querySelector('.qbp-answer input:checked');
+				const selectedCount = question.querySelectorAll('.qbp-answer input:checked').length;
+				check.disabled = selectedCount === 0;
+				if (readyForAutoCheck(question, selectedCount)) { evaluate(question); }
 				saveProgress();
 			});
 			check.addEventListener('click', function() {

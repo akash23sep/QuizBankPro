@@ -315,6 +315,13 @@ function qbp_process_quiz_form() {
 		wp_die( __( 'Unauthorized access.', 'quizbank-pro' ) );
 	}
 
+	$quiz_settings = isset( $_POST['qbp_quiz_settings_present'], $_POST['qbp_quiz_settings'] ) && '1' === $_POST['qbp_quiz_settings_present'] && is_array( $_POST['qbp_quiz_settings'] )
+		? qbp_sanitize_quiz_settings( wp_unslash( $_POST['qbp_quiz_settings'] ) ) : false;
+	if ( false === $quiz_settings ) {
+		add_settings_error( 'qbp_messages', 'qbp_quiz_settings_invalid', __( 'Quiz settings are missing or invalid. Please reload the form and try again.', 'quizbank-pro' ), 'error' );
+		return;
+	}
+
 	$target_quiz_id = isset( $_POST['target_quiz_id'] ) ? absint( $_POST['target_quiz_id'] ) : 0;
 	$title         = isset( $_POST['quiz_title'] ) ? sanitize_text_field( wp_unslash( $_POST['quiz_title'] ) ) : '';
 	$quiz_topic_id = isset( $_POST['quiz_topic_id'] ) ? absint( $_POST['quiz_topic_id'] ) : 0;
@@ -370,11 +377,25 @@ function qbp_process_quiz_form() {
 			return;
 		}
 
-		$existing_quiz = $wpdb->get_row( $wpdb->prepare( "SELECT id, quiz_image FROM {$table_name} WHERE id = %d", $target_quiz_id ) );
+		$existing_quiz = $wpdb->get_row( $wpdb->prepare( "SELECT id, quiz_image, quiz_settings FROM {$table_name} WHERE id = %d", $target_quiz_id ) );
 		if ( ! $existing_quiz ) {
 			add_settings_error( 'qbp_messages', 'qbp_quiz_not_found', __( 'Quiz not found.', 'quizbank-pro' ), 'error' );
 			return;
 		}
+	}
+
+	$stored_settings = qbp_decode_quiz_settings( $existing_quiz ? $existing_quiz->quiz_settings : null );
+	if ( false === $stored_settings ) {
+		add_settings_error( 'qbp_messages', 'qbp_quiz_settings_corrupt', __( 'The saved quiz settings are invalid. They were not overwritten; please contact an administrator.', 'quizbank-pro' ), 'error' );
+		return;
+	}
+	foreach ( $quiz_settings as $key => $value ) {
+		$stored_settings->$key = $value;
+	}
+	$settings_json = wp_json_encode( $stored_settings );
+	if ( false === $settings_json ) {
+		add_settings_error( 'qbp_messages', 'qbp_quiz_settings_encode', __( 'Quiz settings could not be encoded. The quiz was not saved.', 'quizbank-pro' ), 'error' );
+		return;
 	}
 
 	// Safe WordPress Media Upload Handling for quiz_image
@@ -438,10 +459,11 @@ function qbp_process_quiz_form() {
 				'scoring_mode' => $scoring_mode,
 				'passing_score' => $passing_score,
 				'is_active'    => $is_active,
+				'quiz_settings' => $settings_json,
 				'modified_at'  => $current_time,
 			),
 			array( 'id' => $target_quiz_id ),
-			array( '%d', '%s', '%s', '%s', '%d', '%s', '%d', '%d', '%s' ),
+			array( '%d', '%s', '%s', '%s', '%d', '%s', '%d', '%d', '%s', '%s' ),
 			array( '%d' )
 		);
 
@@ -491,10 +513,11 @@ function qbp_process_quiz_form() {
 			'scoring_mode' => $scoring_mode,
 			'passing_score' => $passing_score,
 			'is_active'    => $is_active,
+			'quiz_settings' => $settings_json,
 			'created_at'   => $current_time,
 			'modified_at'  => $current_time,
 		),
-		array( '%d', '%s', '%s', '%s', '%d', '%s', '%d', '%d', '%s', '%s' )
+		array( '%d', '%s', '%s', '%s', '%d', '%s', '%d', '%d', '%s', '%s', '%s' )
 	);
 
 	$new_quiz_id = $inserted ? (int) $wpdb->insert_id : 0;

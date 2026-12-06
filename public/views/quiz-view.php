@@ -4,6 +4,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 $total = count( $quiz->questions );
+$quiz_settings = qbp_get_quiz_settings( $quiz );
+$show_check_answer_button = $quiz_settings['show_check_answer_button'];
 // Sort by persistent IDs so display order does not change the content version.
 $fingerprint_questions = array();
 foreach ( $quiz->questions as $fingerprint_question ) {
@@ -31,7 +33,7 @@ foreach ( $quiz->sections as $section ) {
 usort( $fingerprint_sections, function ( $a, $b ) { return strcmp( $a[0], $b[0] ); } );
 $quiz_fingerprint = hash( 'sha256', wp_json_encode( array( $quiz->title, (int) $quiz->is_scored, $quiz->scoring_mode, null === $quiz->passing_score ? null : (int) $quiz->passing_score, $fingerprint_sections, $fingerprint_questions ) ) );
 ?>
-<section class="qbp-quiz" data-quiz-id="<?php echo esc_attr( $quiz->id ); ?>" data-user-id="<?php echo esc_attr( get_current_user_id() ); ?>" data-quiz-fingerprint="<?php echo esc_attr( $quiz_fingerprint ); ?>" aria-label="<?php echo esc_attr( $quiz->title ); ?>">
+<section class="qbp-quiz" data-quiz-id="<?php echo esc_attr( $quiz->id ); ?>" data-user-id="<?php echo esc_attr( get_current_user_id() ); ?>" data-quiz-fingerprint="<?php echo esc_attr( $quiz_fingerprint ); ?>" data-show-check-answer-button="<?php echo $show_check_answer_button ? '1' : '0'; ?>" aria-label="<?php echo esc_attr( $quiz->title ); ?>">
 	<noscript><p class="qbp-quiz__notice"><?php esc_html_e( 'Please enable JavaScript to take this quiz.', 'quizbank-pro' ); ?></p></noscript>
 	<div class="qbp-quiz__body" hidden>
 		<?php foreach ( $quiz->questions as $index => $question ) : ?>
@@ -69,7 +71,7 @@ $quiz_fingerprint = hash( 'sha256', wp_json_encode( array( $quiz->title, (int) $
 					<div class="qbp-question__topic-row"><span class="qbp-question__topic"><?php echo esc_html( $question->section_title ); ?></span></div>
 				<?php endif; ?>
 				<fieldset class="qbp-question__answers" aria-labelledby="<?php echo esc_attr( $question_id . ' ' . $question_id . '-instruction' ); ?>">
-					<legend><span class="qbp-question__instruction-row"><span id="<?php echo esc_attr( $question_id . '-instruction' ); ?>"><?php echo $question->is_multiselect ? esc_html__( 'Select all that apply', 'quizbank-pro' ) : esc_html__( 'Select one answer', 'quizbank-pro' ); ?></span><?php if ( 0 === $index ) : ?><a href="#" class="qbp-restart" data-action="restart" aria-disabled="true" tabindex="-1"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5"/></svg><?php esc_html_e( 'Restart Quiz', 'quizbank-pro' ); ?></a><?php endif; ?></span></legend>
+					<legend><span class="qbp-question__instruction-row"><span id="<?php echo esc_attr( $question_id . '-instruction' ); ?>"><?php if ( $question->is_multiselect && ! $show_check_answer_button ) : ?><?php /* translators: %d: Number of answers to select. */ printf( esc_html( _n( 'Select %d answer', 'Select %d answers', (int) $question->correct_count, 'quizbank-pro' ) ), (int) $question->correct_count ); ?><?php else : ?><?php echo $question->is_multiselect ? esc_html__( 'Select all that apply', 'quizbank-pro' ) : esc_html__( 'Select one answer', 'quizbank-pro' ); ?><?php endif; ?></span><?php if ( 0 === $index ) : ?><a href="#" class="qbp-restart" data-action="restart" aria-disabled="true" tabindex="-1"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5"/></svg><?php esc_html_e( 'Restart Quiz', 'quizbank-pro' ); ?></a><?php endif; ?></span></legend>
 					<?php foreach ( $question->answers as $answer ) : ?>
 						<label class="qbp-answer" data-correct="<?php echo esc_attr( (int) $answer->is_correct === 1 ? '1' : '0' ); ?>">
 							<input type="<?php echo $question->is_multiselect ? 'checkbox' : 'radio'; ?>" name="<?php echo esc_attr( $question_id ); ?>" value="<?php echo esc_attr( $answer->answer_id ); ?>">
@@ -93,7 +95,7 @@ $quiz_fingerprint = hash( 'sha256', wp_json_encode( array( $quiz->title, (int) $
 				</div>
 				<div class="qbp-quiz__navigation">
 					<button type="button" class="qbp-button qbp-button--secondary" data-action="back"<?php echo 0 === $index ? ' disabled' : ''; ?>><?php esc_html_e( 'Back', 'quizbank-pro' ); ?></button>
-					<button type="button" class="qbp-button qbp-button--primary qbp-question__check" data-action="check" disabled><?php esc_html_e( 'Check Answer', 'quizbank-pro' ); ?></button>
+					<button type="button" class="qbp-button qbp-button--primary qbp-question__check" data-action="check" disabled<?php echo $show_check_answer_button ? '' : ' hidden'; ?>><?php esc_html_e( 'Check Answer', 'quizbank-pro' ); ?></button>
 					<button type="button" class="qbp-button qbp-button--primary" data-action="next" disabled><?php echo $index === $total - 1 ? esc_html__( 'Finish', 'quizbank-pro' ) : esc_html__( 'Next', 'quizbank-pro' ); ?></button>
 				</div>
 			</div>

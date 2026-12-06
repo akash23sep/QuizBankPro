@@ -55,6 +55,7 @@ function qbp_execute_database_migrations() {
 		scoring_mode VARCHAR(50) DEFAULT NULL,
 		passing_score TINYINT(3) DEFAULT NULL,
 		is_active TINYINT(1) DEFAULT 1 NOT NULL,
+		quiz_settings LONGTEXT DEFAULT NULL,
 		created_at DATETIME NOT NULL,
 		modified_at DATETIME NOT NULL,
 		PRIMARY KEY  (id)
