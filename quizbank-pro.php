@@ -61,7 +61,7 @@ function qbp_enqueue_admin_assets( $hook_suffix ) {
 	wp_enqueue_style( 'qbp-admin-css', plugin_dir_url( __FILE__ ) . 'admin/css/qbp-admin.css', array(), '1.1.13' );
 
 	if ( in_array( $hook_suffix, array( 'toplevel_page_quizbank-pro', 'quizbank-pro_page_qbp-questions', 'quizbank-pro_page_qbp-quiz-topics', 'quizbank-pro_page_qbp-question-topics' ), true ) ) {
-		wp_enqueue_script( 'qbp-admin-js', plugin_dir_url( __FILE__ ) . 'admin/js/qbp-admin.js', array(), '1.1.13', true );
+		wp_enqueue_script( 'qbp-admin-js', plugin_dir_url( __FILE__ ) . 'admin/js/qbp-admin.js', array(), '1.1.14', true );
 		wp_localize_script(
 			'qbp-admin-js',
 			'qbpAdmin',

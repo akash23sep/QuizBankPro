@@ -131,6 +131,7 @@ $sortable_header    = function( $column, $label ) use ( $current_orderby, $curre
                             <div
                                 id="qbp-rows-container"
                                 data-answers="<?php echo esc_attr( wp_json_encode( $form_answers ) ); ?>"
+                                data-answer-ids="<?php echo esc_attr( wp_json_encode( isset( $form_state['answer_ids'] ) ? array_values( $form_state['answer_ids'] ) : array() ) ); ?>"
                                 data-correct="<?php echo esc_attr( wp_json_encode( $form_correct ) ); ?>"
                             ></div>
                             <div class="qbp-answer-builder-actions">

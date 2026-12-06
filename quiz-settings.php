@@ -12,6 +12,17 @@ function qbp_get_quiz_settings_schema() {
 			'label'       => __( 'Show Check Answer Button', 'quizbank-pro' ),
 			'description' => __( 'When enabled, learners select their answers and click Check Answer. When disabled, answers are checked automatically after one choice for single-select questions or the required number of choices for multi-select questions.', 'quizbank-pro' ),
 		),
+		'shuffle_answers' => array(
+			'type' => 'bool', 'default' => false,
+			'label' => __( 'Randomize answer options', 'quizbank-pro' ),
+			'description' => __( 'Shuffle answer options once per attempt.', 'quizbank-pro' ),
+		),
+		'question_order' => array(
+			'type' => 'select', 'default' => 'ordered',
+			'label' => __( 'Question order', 'quizbank-pro' ),
+			'description' => __( 'Randomized order stays the same when a learner resumes an attempt.', 'quizbank-pro' ),
+			'options' => array( 'ordered' => __( 'Original order', 'quizbank-pro' ), 'quiz' => __( 'Randomize across quiz', 'quizbank-pro' ), 'section' => __( 'Randomize within sections', 'quizbank-pro' ) ),
+		),
 	);
 }
 
@@ -45,6 +56,8 @@ function qbp_get_quiz_settings( $quiz = null ) {
 		$value = false !== $stored && property_exists( $stored, $key ) ? $stored->$key : $definition['default'];
 		if ( 'bool' === $definition['type'] && is_bool( $value ) ) {
 			$values[ $key ] = $value;
+		} elseif ( 'select' === $definition['type'] && is_string( $value ) && isset( $definition['options'][ $value ] ) ) {
+			$values[ $key ] = $value;
 		} elseif ( 'text' === $definition['type'] && is_string( $value ) ) {
 			$values[ $key ] = sanitize_text_field( $value );
 		} else {
@@ -66,6 +79,8 @@ function qbp_sanitize_quiz_settings( $input ) {
 		}
 		if ( 'bool' === $definition['type'] && in_array( $input[ $key ], array( '0', '1' ), true ) ) {
 			$clean[ $key ] = '1' === $input[ $key ];
+		} elseif ( 'select' === $definition['type'] && isset( $definition['options'][ $input[ $key ] ] ) ) {
+			$clean[ $key ] = $input[ $key ];
 		} elseif ( 'text' === $definition['type'] ) {
 			$clean[ $key ] = sanitize_text_field( $input[ $key ] );
 		} else {

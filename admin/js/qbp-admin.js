@@ -740,6 +740,8 @@ document.addEventListener('DOMContentLoaded', function() {
 	let dragSrcEl = null;
 	let initialAnswers = [];
 	let initialCorrect = [];
+	let initialIds = [];
+	try { initialIds = JSON.parse(container.dataset.answerIds || '[]'); if (!Array.isArray(initialIds)) { initialIds = []; } } catch (error) { initialIds = []; }
 
 	try {
 		initialAnswers = JSON.parse(container.dataset.answers || '[]');
@@ -814,7 +816,7 @@ document.addEventListener('DOMContentLoaded', function() {
 		syncIndices();
 	}
 
-	function createRow(textValue = "", isCorrect = false) {
+	function createRow(textValue = "", isCorrect = false, answerId = '') {
 		const rowIndex = container.querySelectorAll('.qbp-answer-row').length;
 		const div = document.createElement('div');
 		div.className = 'qbp-answer-row';
@@ -832,9 +834,12 @@ document.addEventListener('DOMContentLoaded', function() {
 		div.innerHTML = `
 			<span class="dashicons dashicons-menu" style="color:#2271b1; font-size:18px; width:18px; height:18px;" title="Drag handle"></span>
 			<input type="checkbox" name="correct_answers[]" value="${rowIndex}" title="Check if Correct" style="margin:0;" ${isCorrect ? 'checked' : ''}>
-			<input type="text" name="answers[]" value="${textValue}" placeholder="Type answer choice option..." style="flex-grow:1; margin:0;" required>
+			<input type="hidden" name="answer_ids[]">
+			<input type="text" name="answers[]" placeholder="Type answer choice option..." style="flex-grow:1; margin:0;" required>
 			<button type="button" class="qbp-remove-row" style="background:none; border:none; color:#bc0b0b; cursor:pointer; font-weight:bold; font-size:20px; padding:0 4px; margin:0; line-height:1;" title="Delete Option">×</button>
 		`;
+		div.querySelector('input[name="answer_ids[]"]').value = answerId;
+		div.querySelector('input[name="answers[]"]').value = textValue;
 
 		div.addEventListener('dragstart', handleDragStart, false);
 		div.addEventListener('dragenter', handleDragEnter, false);
@@ -853,6 +858,6 @@ document.addEventListener('DOMContentLoaded', function() {
 	}
 
 	const seededChoices = initialAnswers.length ? initialAnswers : defaultChoices;
-	seededChoices.forEach((txt, idx) => createRow(txt, initialCorrect.indexOf(String(idx)) !== -1));
+	seededChoices.forEach((txt, idx) => createRow(txt, initialCorrect.indexOf(String(idx)) !== -1, initialIds[idx] || ''));
 	addBtn.addEventListener('click', () => createRow(""));
 });

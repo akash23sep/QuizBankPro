@@ -205,11 +205,23 @@ function qbp_process_question_form() {
 	}
 
 	$answers_txt      = isset( $_POST['answers'] ) ? (array) $_POST['answers'] : array();
+	$answer_ids       = isset( $_POST['answer_ids'] ) && is_array( $_POST['answer_ids'] ) ? array_values( wp_unslash( $_POST['answer_ids'] ) ) : array();
 	$correct_array    = isset( $_POST['correct_answers'] ) ? array_map( 'strval', (array) $_POST['correct_answers'] ) : array();
 	$prepared_answers = array();
 	$correct_count    = 0;
+	if ( count( $answer_ids ) !== count( $answers_txt ) ) {
+		add_settings_error( 'qbp_messages', 'qbp_answer_ids_invalid', __( 'Answer identifiers are missing. Reload the form and try again.', 'quizbank-pro' ), 'error' );
+		return;
+	}
+	$seen_answer_ids = array();
 
 	foreach ( $answers_txt as $index => $answer_string ) {
+		$answer_id = isset( $answer_ids[ $index ] ) && is_string( $answer_ids[ $index ] ) ? $answer_ids[ $index ] : null;
+		if ( null === $answer_id || ( '' !== $answer_id && ( ! preg_match( '/^[1-9][0-9]*$/', $answer_id ) || (string) absint( $answer_id ) !== $answer_id || isset( $seen_answer_ids[ $answer_id ] ) ) ) ) {
+			add_settings_error( 'qbp_messages', 'qbp_answer_ids_invalid', __( 'Invalid answer identifiers. Reload the form and try again.', 'quizbank-pro' ), 'error' );
+			return;
+		}
+		if ( '' !== $answer_id ) { $seen_answer_ids[ $answer_id ] = true; }
 		$clean_answer = sanitize_text_field( wp_unslash( $answer_string ) );
 		if ( '' === $clean_answer ) {
 			continue;
@@ -222,6 +234,7 @@ function qbp_process_question_form() {
 
 		$is_correct_flag   = in_array( (string) $index, $correct_array, true ) ? 1 : 0;
 		$prepared_answers[] = array(
+			'id'          => $answer_id,
 			'answer_text' => $clean_answer,
 			'is_correct'  => $is_correct_flag,
 		);
@@ -285,6 +298,31 @@ function qbp_process_question_form() {
 		return;
 	}
 
+	foreach ( array( $table_questions, $table_answers ) as $transaction_table ) {
+		$engine = $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $transaction_table ) );
+		if ( 'innodb' !== strtolower( (string) $engine ) ) {
+			add_settings_error( 'qbp_messages', 'qbp_quest_transaction', __( 'Question and answer tables must support transactions.', 'quizbank-pro' ), 'error' );
+			return;
+		}
+	}
+	if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+		add_settings_error( 'qbp_messages', 'qbp_quest_transaction', __( 'Could not start the question update.', 'quizbank-pro' ), 'error' );
+		return;
+	}
+	if ( 'edit_question' === $question_action ) {
+		$locked = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table_questions} WHERE id = %d FOR UPDATE", $question_id ) );
+		$existing_ids = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$table_answers} WHERE question_id = %d FOR UPDATE", $question_id ) );
+		if ( ! $locked || $wpdb->last_error || array_diff( array_keys( $seen_answer_ids ), array_map( 'strval', $existing_ids ) ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			add_settings_error( 'qbp_messages', 'qbp_answer_ids_invalid', __( 'An answer no longer belongs to this question. Reload and try again.', 'quizbank-pro' ), 'error' );
+			return;
+		}
+	} elseif ( $seen_answer_ids ) {
+		$wpdb->query( 'ROLLBACK' );
+		add_settings_error( 'qbp_messages', 'qbp_answer_ids_invalid', __( 'New questions cannot reuse answer identifiers.', 'quizbank-pro' ), 'error' );
+		return;
+	}
+
 	if ( 'add_question' === $question_action ) {
 		$inserted_question = $wpdb->insert(
 			$table_questions,
@@ -303,6 +341,7 @@ function qbp_process_question_form() {
 		);
 
 		if ( ! $inserted_question ) {
+			$wpdb->query( 'ROLLBACK' );
 			add_settings_error( 'qbp_messages', 'qbp_quest_fail', __( 'Failed to save question instance record.', 'quizbank-pro' ), 'error' );
 			return;
 		}
@@ -326,36 +365,43 @@ function qbp_process_question_form() {
 		);
 
 		if ( false === $updated_question ) {
+			$wpdb->query( 'ROLLBACK' );
 			add_settings_error( 'qbp_messages', 'qbp_quest_update_fail', __( 'Failed to update the selected question.', 'quizbank-pro' ), 'error' );
-			return;
-		}
-
-		if ( false === $wpdb->delete( $table_answers, array( 'question_id' => $question_id ), array( '%d' ) ) ) {
-			add_settings_error( 'qbp_messages', 'qbp_quest_answers_delete_fail', __( 'The question was updated, but its answers could not be replaced. Please edit the question and try again.', 'quizbank-pro' ), 'error' );
 			return;
 		}
 	}
 
 	$sort_counter = 0;
+	$retained_ids = array();
 	foreach ( $prepared_answers as $answer_row ) {
-		$inserted_answer = $wpdb->insert(
-			$table_answers,
-			array(
+		$data = array(
 				'question_id' => $question_id,
 				'sort_order'  => $sort_counter,
 				'answer_text' => $answer_row['answer_text'],
 				'is_correct'  => $answer_row['is_correct'],
 				'is_active'   => 1,
-				'created_at'  => $current_time,
 				'modified_at' => $current_time,
-			),
-			array( '%d', '%d', '%s', '%d', '%d', '%s', '%s' )
 		);
-		if ( false === $inserted_answer ) {
-			add_settings_error( 'qbp_messages', 'qbp_quest_answers_save_fail', __( 'The question was saved, but some answers could not be saved. Please edit the question and check its answers.', 'quizbank-pro' ), 'error' );
+		if ( '' !== $answer_row['id'] ) {
+			$saved_answer = $wpdb->update( $table_answers, $data, array( 'id' => (int) $answer_row['id'], 'question_id' => $question_id ) );
+			$retained_ids[] = (int) $answer_row['id'];
+		} else {
+			$data['created_at'] = $current_time;
+			$saved_answer = $wpdb->insert( $table_answers, $data );
+			$retained_ids[] = (int) $wpdb->insert_id;
+		}
+		if ( false === $saved_answer ) {
+			$wpdb->query( 'ROLLBACK' );
+			add_settings_error( 'qbp_messages', 'qbp_quest_answers_save_fail', __( 'The question and its answers could not be saved.', 'quizbank-pro' ), 'error' );
 			return;
 		}
 		$sort_counter++;
+	}
+	$ids_sql = implode( ',', array_map( 'absint', $retained_ids ) );
+	if ( false === $wpdb->query( $wpdb->prepare( "DELETE FROM {$table_answers} WHERE question_id = %d AND id NOT IN ({$ids_sql})", $question_id ) ) || false === $wpdb->query( 'COMMIT' ) ) {
+		$wpdb->query( 'ROLLBACK' );
+		add_settings_error( 'qbp_messages', 'qbp_quest_answers_save_fail', __( 'The question and its answers could not be saved.', 'quizbank-pro' ), 'error' );
+		return;
 	}
 
 	$token = wp_generate_uuid4();
@@ -409,6 +455,7 @@ function qbp_get_question_form_state() {
 		'is_multiselect'     => 0,
 		'question_image'     => '',
 		'answers'            => array(),
+		'answer_ids'         => array(),
 		'correct_answers'    => array(),
 	);
 
@@ -425,6 +472,7 @@ function qbp_get_question_form_state() {
 			$state['is_multiselect']     = isset( $_POST['is_multiselect'] ) ? 1 : 0;
 			$state['question_image']     = isset( $_POST['current_question_image'] ) ? esc_url_raw( wp_unslash( $_POST['current_question_image'] ) ) : '';
 			$state['answers']            = isset( $_POST['answers'] ) ? array_map( 'sanitize_text_field', array_map( 'wp_unslash', (array) $_POST['answers'] ) ) : array();
+			$state['answer_ids']         = isset( $_POST['answer_ids'] ) && is_array( $_POST['answer_ids'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['answer_ids'] ) ) : array();
 			$state['correct_answers']    = isset( $_POST['correct_answers'] ) ? array_map( 'strval', (array) $_POST['correct_answers'] ) : array();
 
 			if ( isset( $_POST['remove_question_image'] ) ) {
@@ -461,7 +509,7 @@ function qbp_get_question_form_state() {
 	}
 
 	$answers = $wpdb->get_results(
-		$wpdb->prepare( "SELECT answer_text, is_correct FROM {$table_answers} WHERE question_id = %d ORDER BY sort_order ASC, id ASC", $question_id )
+		$wpdb->prepare( "SELECT id, answer_text, is_correct FROM {$table_answers} WHERE question_id = %d ORDER BY sort_order ASC, id ASC", $question_id )
 	);
 
 	$state['is_edit_mode']       = true;
@@ -475,6 +523,7 @@ function qbp_get_question_form_state() {
 
 	foreach ( (array) $answers as $index => $answer ) {
 		$state['answers'][] = (string) $answer->answer_text;
+		$state['answer_ids'][] = (string) $answer->id;
 		if ( ! empty( $answer->is_correct ) ) {
 			$state['correct_answers'][] = (string) $index;
 		}

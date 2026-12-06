@@ -113,6 +113,8 @@
 .qbp-quiz .qbp-quiz__section-result p { margin: .2rem 0; font-size: .9rem; }
 .qbp-quiz .qbp-quiz__section-result .qbp-quiz__section-status { color: var(--qbp-ink); font-weight: 700; }
 .qbp-quiz__complete-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: .75rem; }
+.qbp-quiz__resume { padding: 1rem 0; text-align: center; }
+.qbp-quiz__resume-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: .75rem; }
 .qbp-quiz .qbp-restart-dialog { width: min(28rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); margin: auto; padding: 1.5rem; border: 1px solid #dce4f0; border-radius: 16px; background: #fff; color: var(--qbp-ink); box-shadow: 0 14px 45px rgba(36, 55, 95, .25); }
 .qbp-restart-dialog::backdrop { background: rgba(24, 36, 58, .6); }
 .qbp-quiz .qbp-restart-dialog h2 { margin: 0 0 .75rem; color: var(--qbp-ink); font-size: var(--qbp-heading-size); }
