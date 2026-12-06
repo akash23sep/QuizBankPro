@@ -130,6 +130,19 @@ function qbp_render_questions_page() {
 	global $wpdb;
 	$table_question_topics    = $wpdb->prefix . 'qbp_question_topics';
 
+	if ( isset( $_GET['qbp_question_notice'] ) && is_string( $_GET['qbp_question_notice'] ) ) {
+		$token = sanitize_text_field( wp_unslash( $_GET['qbp_question_notice'] ) );
+		if ( preg_match( '/\A[a-f0-9-]{36}\z/', $token ) ) {
+			$key = 'qbp_question_notice_' . get_current_user_id() . '_' . $token;
+			$action = get_transient( $key );
+			if ( in_array( $action, array( 'add_question', 'edit_question' ), true ) ) {
+				delete_transient( $key );
+				$message = 'edit_question' === $action ? __( 'Question updated successfully!', 'quizbank-pro' ) : __( 'Question and answers stored successfully!', 'quizbank-pro' );
+				add_settings_error( 'qbp_messages', 'qbp_quest_success', $message, 'updated' );
+			}
+		}
+	}
+
 	$topics    = $wpdb->get_results( "SELECT id, question_topic_name FROM {$table_question_topics} WHERE is_active = 1 ORDER BY question_topic_name ASC" );
 	$filter_topics = $wpdb->get_results( "SELECT id, question_topic_name, is_active FROM {$table_question_topics} ORDER BY question_topic_name ASC, id ASC" );
 	$filter_topics_load_failed = ! empty( $wpdb->last_error );

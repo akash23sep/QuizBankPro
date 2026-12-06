@@ -209,7 +209,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
             <?php elseif ( $is_edit_mode ) : ?>
                 <div class="form-wrap">
                     <h2><?php esc_html_e( 'Edit Quiz', 'quizbank-pro' ); ?></h2>
-                    <p><strong><?php esc_html_e( 'Shortcode:', 'quizbank-pro' ); ?></strong> <code><?php echo esc_html( '[quizbankpro_quiz id="' . absint( $edit_quiz->id ) . '"]' ); ?></code></p>
+                    <p><strong><?php esc_html_e( 'Shortcode:', 'quizbank-pro' ); ?></strong> <?php echo qbp_render_admin_quiz_shortcode_control( $edit_quiz->id ); ?></p>
                     <p><a href="<?php echo esc_url( admin_url( 'admin.php?page=quizbank-pro&manage_mapping=' . absint( $edit_quiz->id ) ) ); ?>"><?php esc_html_e( 'Manage Questions Assignment', 'quizbank-pro' ); ?></a></p>
                     <?php if ( empty( $quiz_topics ) ) : ?>
                         <div class="notice notice-warning inline"><p><?php esc_html_e( 'Please create at least one Quiz Topic before editing quizzes.', 'quizbank-pro' ); ?></p></div>
@@ -355,14 +355,16 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
             >
                 <thead>
                     <tr>
-                        <th scope="col" class="manage-column column-id" style="width: 6%;"><?php echo $sortable_header( 'id', __( 'ID', 'quizbank-pro' ) ); ?></th>
-                        <th scope="col" class="manage-column column-image" style="width: 12%; text-align: center;"><?php esc_html_e( 'Image', 'quizbank-pro' ); ?></th>
+                        <th scope="col" class="manage-column column-id" style="width: 5%;"><?php echo $sortable_header( 'id', __( 'ID', 'quizbank-pro' ) ); ?></th>
+                        <th scope="col" class="manage-column column-image" style="width: 10%; text-align: center;"><?php esc_html_e( 'Image', 'quizbank-pro' ); ?></th>
                         <th scope="col" class="manage-column column-title" style="width: 20%;"><?php esc_html_e( 'Quiz Title', 'quizbank-pro' ); ?></th>
-                        <th scope="col" class="manage-column column-topic" style="width: 13%;"><?php echo $sortable_header( 'topic', __( 'Topic', 'quizbank-pro' ) ); ?></th>
-                        <th scope="col" class="manage-column column-passing-score" style="width: 13%;"><?php esc_html_e( 'Passing Score (%)', 'quizbank-pro' ); ?></th>
-                        <th scope="col" class="manage-column column-active" style="width: 10%;"><?php echo $sortable_header( 'is_active', __( 'Status', 'quizbank-pro' ) ); ?></th>
-                        <th scope="col" class="manage-column column-style" style="width: 14%;"><?php echo $sortable_header( 'layout_style', __( 'Layout Style', 'quizbank-pro' ) ); ?></th>
-                        <th scope="col" class="manage-column column-count" style="width: 12%; text-align: center;"><?php echo $sortable_header( 'questions', __( 'Questions', 'quizbank-pro' ) ); ?></th>
+                        <th scope="col" class="manage-column column-topic" style="width: 10%;"><?php echo $sortable_header( 'topic', __( 'Topic', 'quizbank-pro' ) ); ?></th>
+                        <th scope="col" class="manage-column column-is-scored" style="width: 7%;"><?php echo $sortable_header( 'is_scored', __( 'Is Scored', 'quizbank-pro' ) ); ?></th>
+                        <th scope="col" class="manage-column column-score-mode" style="width: 9%;"><?php echo $sortable_header( 'scoring_mode', __( 'Score Mode', 'quizbank-pro' ) ); ?></th>
+                        <th scope="col" class="manage-column column-passing-score" style="width: 12%;"><?php esc_html_e( 'Passing Score (%)', 'quizbank-pro' ); ?></th>
+                        <th scope="col" class="manage-column column-active" style="width: 8%;"><?php echo $sortable_header( 'is_active', __( 'Status', 'quizbank-pro' ) ); ?></th>
+                        <th scope="col" class="manage-column column-style" style="width: 11%;"><?php echo $sortable_header( 'layout_style', __( 'Layout Style', 'quizbank-pro' ) ); ?></th>
+                        <th scope="col" class="manage-column column-count" style="width: 8%; text-align: center;"><?php echo $sortable_header( 'questions', __( 'Questions', 'quizbank-pro' ) ); ?></th>
                     </tr>
                 </thead>
                 <tbody id="qbp-quizzes-table-body">

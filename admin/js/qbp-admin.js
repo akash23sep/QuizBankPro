@@ -123,6 +123,74 @@ document.addEventListener('DOMContentLoaded', function() {
 	const quizzesTable = document.getElementById('qbp-quizzes-table');
 	const quizzesTableBody = document.getElementById('qbp-quizzes-table-body');
 
+	function copyShortcodeFallback(text, button) {
+		const input = document.createElement('textarea');
+		input.value = text;
+		input.setAttribute('readonly', '');
+		input.style.position = 'fixed';
+		input.style.opacity = '0';
+		document.body.appendChild(input);
+		input.select();
+		let copied = false;
+		try {
+			copied = document.execCommand('copy');
+		} catch (error) {
+			copied = false;
+		} finally {
+			input.remove();
+			button.focus();
+		}
+		return copied;
+	}
+
+	const copyTimers = new WeakMap();
+	const copyRequests = new WeakMap();
+
+	// Delegate clicks so controls in AJAX-replaced table rows continue to work.
+	document.addEventListener('click', async function(event) {
+		const button = event.target.closest('.qbp-copy-shortcode');
+		if (!button) return;
+		const container = button.closest('.qbp-shortcode');
+		const code = container && container.querySelector('code');
+		const status = container && container.querySelector('.qbp-copy-status');
+		if (!code || !status) return;
+
+		clearTimeout(copyTimers.get(status));
+		const request = {};
+		copyRequests.set(status, request);
+		status.textContent = '';
+		status.classList.remove('is-tooltip');
+		let copied = false;
+		if (navigator.clipboard && navigator.clipboard.writeText) {
+			try {
+				await navigator.clipboard.writeText(code.textContent);
+				copied = true;
+			} catch (error) {
+				copied = copyShortcodeFallback(code.textContent, button);
+			}
+		} else {
+			copied = copyShortcodeFallback(code.textContent, button);
+		}
+		if (copyRequests.get(status) !== request) return;
+		const showTooltip = copied && !!container.closest('#qbp-quizzes-table');
+		status.classList.toggle('is-error', !copied);
+		status.classList.toggle('is-tooltip', showTooltip);
+		status.textContent = copied ? (showTooltip ? container.dataset.copiedTooltip : container.dataset.copiedText) : container.dataset.errorText;
+		if (showTooltip) {
+			const rect = button.getBoundingClientRect();
+			const left = Math.max(8, Math.min(rect.left, window.innerWidth - status.offsetWidth - 8));
+			const below = rect.bottom + 6;
+			const top = below + status.offsetHeight <= window.innerHeight - 8 ? below : Math.max(8, rect.top - status.offsetHeight - 6);
+			status.style.left = left + 'px';
+			status.style.top = top + 'px';
+			copyTimers.set(status, setTimeout(function() {
+				status.textContent = '';
+				status.classList.remove('is-tooltip');
+				copyTimers.delete(status);
+			}, 500));
+		}
+	});
+
 	function initSortableTable(table, tableBody, options) {
 		if (!table || !tableBody || !options || !window.qbpAdmin || !qbpAdmin.ajaxUrl || !options.nonce) {
 			return;

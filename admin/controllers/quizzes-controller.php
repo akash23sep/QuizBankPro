@@ -106,6 +106,8 @@ function qbp_get_quizzes_sort_args( $orderby = 'id', $order = 'desc' ) {
 		'id'           => 'q.id',
 		'topic'        => 'qt.quiz_topic_name',
 		'is_active'    => 'q.is_active',
+		'is_scored'    => 'q.is_scored',
+		'scoring_mode' => "CASE WHEN q.is_scored = 0 THEN 0 WHEN CAST(q.scoring_mode AS BINARY) = 'overall' THEN 2 WHEN CAST(q.scoring_mode AS BINARY) = 'per_section' THEN 3 ELSE 1 END",
 		'layout_style' => 'q.layout_style',
 		'questions'    => 'COUNT(m.question_id)',
 	);
@@ -147,12 +149,26 @@ function qbp_get_quizzes_for_display( $orderby = 'id', $order = 'desc' ) {
 	);
 }
 
+/** Render the shortcode and its accessible copy control. */
+function qbp_render_admin_quiz_shortcode_control( $quiz_id ) {
+	$shortcode = '[quizbankpro_quiz id="' . absint( $quiz_id ) . '"]';
+	ob_start();
+	?>
+	<span class="qbp-shortcode" data-copied-text="<?php esc_attr_e( 'Shortcode copied!', 'quizbank-pro' ); ?>" data-copied-tooltip="<?php esc_attr_e( 'Shortcode copied', 'quizbank-pro' ); ?>" data-error-text="<?php esc_attr_e( 'Could not copy. Please select and copy the shortcode manually.', 'quizbank-pro' ); ?>">
+		<code><?php echo esc_html( $shortcode ); ?></code>
+		<button type="button" class="qbp-copy-shortcode" aria-label="<?php esc_attr_e( 'Copy shortcode', 'quizbank-pro' ); ?>" title="<?php esc_attr_e( 'Copy shortcode', 'quizbank-pro' ); ?>"><svg class="qbp-copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 18H6a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v2"/><rect x="8" y="7" width="13" height="15" rx="3"/></svg></button>
+		<span class="qbp-copy-status" role="status" aria-live="polite"></span>
+	</span>
+	<?php
+	return ob_get_clean();
+}
+
 function qbp_render_quizzes_table_rows( $quizzes ) {
 	ob_start();
 	?>
 	<?php if ( empty( $quizzes ) ) : ?>
 		<tr>
-			<td colspan="8" class="colspanchange"><?php esc_html_e( 'No quizzes defined yet. Use Add New Quiz to create your first quiz.', 'quizbank-pro' ); ?></td>
+			<td colspan="10" class="colspanchange"><?php esc_html_e( 'No quizzes defined yet. Use Add New Quiz to create your first quiz.', 'quizbank-pro' ); ?></td>
 		</tr>
 	<?php else : ?>
 		<?php foreach ( $quizzes as $quiz ) : ?>
@@ -162,6 +178,7 @@ function qbp_render_quizzes_table_rows( $quizzes ) {
 			$edit_url     = admin_url( 'admin.php?page=quizbank-pro&action=edit&quiz_id=' . $quiz_id );
 			$mapping_url  = admin_url( 'admin.php?page=quizbank-pro&manage_mapping=' . $quiz_id );
 			$delete_url   = admin_url( 'admin.php?page=quizbank-pro&action=delete&quiz_id=' . $quiz_id . '&_wpnonce=' . $delete_nonce );
+			$is_scored    = ! empty( $quiz->is_scored );
 			?>
 			<tr class="qbp-row-hover">
 				<td><strong><?php echo esc_html( $quiz_id ); ?></strong></td>
@@ -174,7 +191,7 @@ function qbp_render_quizzes_table_rows( $quizzes ) {
 				</td>
 				<td>
 					<div class="row-title" style="font-weight: 600; color: #2271b1; font-size:14px;"><?php echo esc_html( $quiz->title ); ?></div>
-					<div><code><?php echo esc_html( '[quizbankpro_quiz id="' . $quiz_id . '"]' ); ?></code></div>
+					<div><?php echo qbp_render_admin_quiz_shortcode_control( $quiz_id ); ?></div>
 					<div class="row-actions" style="font-size: 12px; padding: 2px 0 0 0;">
 						<span class="edit">
 							<a href="<?php echo esc_url( $edit_url ); ?>"><?php esc_html_e( 'Edit', 'quizbank-pro' ); ?></a> |
@@ -203,7 +220,29 @@ function qbp_render_quizzes_table_rows( $quizzes ) {
 					<?php endif; ?>
 				</td>
 				<td>
-					<?php echo empty( $quiz->is_scored ) ? esc_html__( 'Not Scored', 'quizbank-pro' ) : ( 'per_section' === $quiz->scoring_mode ? esc_html__( 'Per section', 'quizbank-pro' ) : esc_html( $quiz->passing_score ) ); ?>
+					<?php echo $is_scored ? esc_html__( 'Yes', 'quizbank-pro' ) : esc_html__( 'No', 'quizbank-pro' ); ?>
+				</td>
+				<td>
+					<?php if ( ! $is_scored ) : ?>
+						&mdash;
+					<?php elseif ( 'overall' === $quiz->scoring_mode ) : ?>
+						<?php esc_html_e( 'Overall', 'quizbank-pro' ); ?>
+					<?php elseif ( 'per_section' === $quiz->scoring_mode ) : ?>
+						<?php esc_html_e( 'Per Section', 'quizbank-pro' ); ?>
+					<?php else : ?>
+						<?php esc_html_e( 'Not set', 'quizbank-pro' ); ?>
+					<?php endif; ?>
+				</td>
+				<td>
+					<?php if ( ! $is_scored ) : ?>
+						&mdash;
+					<?php elseif ( 'overall' === $quiz->scoring_mode ) : ?>
+						<?php echo null === $quiz->passing_score || '' === $quiz->passing_score ? esc_html__( 'Not set', 'quizbank-pro' ) : esc_html( $quiz->passing_score ); ?>
+					<?php elseif ( 'per_section' === $quiz->scoring_mode ) : ?>
+						<a href="<?php echo esc_url( $mapping_url ); ?>"><?php esc_html_e( 'View Section Passing Score', 'quizbank-pro' ); ?></a>
+					<?php else : ?>
+						&mdash;
+					<?php endif; ?>
 				</td>
 				<td>
 					<?php echo ! empty( $quiz->is_active ) ? esc_html__( 'Active', 'quizbank-pro' ) : esc_html__( 'Inactive', 'quizbank-pro' ); ?>

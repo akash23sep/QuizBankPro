@@ -330,12 +330,15 @@ function qbp_process_question_form() {
 			return;
 		}
 
-		$wpdb->delete( $table_answers, array( 'question_id' => $question_id ), array( '%d' ) );
+		if ( false === $wpdb->delete( $table_answers, array( 'question_id' => $question_id ), array( '%d' ) ) ) {
+			add_settings_error( 'qbp_messages', 'qbp_quest_answers_delete_fail', __( 'The question was updated, but its answers could not be replaced. Please edit the question and try again.', 'quizbank-pro' ), 'error' );
+			return;
+		}
 	}
 
 	$sort_counter = 0;
 	foreach ( $prepared_answers as $answer_row ) {
-		$wpdb->insert(
+		$inserted_answer = $wpdb->insert(
 			$table_answers,
 			array(
 				'question_id' => $question_id,
@@ -348,16 +351,17 @@ function qbp_process_question_form() {
 			),
 			array( '%d', '%d', '%s', '%d', '%d', '%s', '%s' )
 		);
+		if ( false === $inserted_answer ) {
+			add_settings_error( 'qbp_messages', 'qbp_quest_answers_save_fail', __( 'The question was saved, but some answers could not be saved. Please edit the question and check its answers.', 'quizbank-pro' ), 'error' );
+			return;
+		}
 		$sort_counter++;
 	}
 
-	if ( 'edit_question' === $question_action ) {
-		add_settings_error( 'qbp_messages', 'qbp_quest_updated', __( 'Question updated successfully!', 'quizbank-pro' ), 'updated' );
-	} else {
-		add_settings_error( 'qbp_messages', 'qbp_quest_success', __( 'Question and answers stored successfully!', 'quizbank-pro' ), 'updated' );
-	}
-
-	wp_safe_redirect( admin_url( 'admin.php?page=qbp-questions' ) );
+	$token = wp_generate_uuid4();
+	set_transient( 'qbp_question_notice_' . get_current_user_id() . '_' . $token, $question_action, 5 * MINUTE_IN_SECONDS );
+	$url = add_query_arg( array( 'page' => 'qbp-questions', 'qbp_question_notice' => $token ), admin_url( 'admin.php' ) );
+	wp_safe_redirect( $url );
 	exit;
 }
 

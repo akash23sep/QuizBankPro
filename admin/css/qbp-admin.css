@@ -120,6 +120,65 @@
 	font-size: 11px;
 }
 
+.qbp-shortcode {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.qbp-copy-shortcode {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 28px;
+	min-height: 28px;
+	padding: 2px;
+	border: 0;
+	border-radius: 3px;
+	background: transparent;
+	color: #646970;
+	cursor: pointer;
+}
+
+.qbp-copy-shortcode:hover {
+	color: #2c3338;
+}
+
+.qbp-copy-icon {
+	width: 20px;
+	height: 20px;
+}
+
+.qbp-copy-shortcode:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 1px;
+}
+
+.qbp-copy-status {
+	font-size: 12px;
+	color: #008a20;
+}
+
+.qbp-copy-status.is-error {
+	color: #b32d2e;
+}
+
+.qbp-copy-status.is-tooltip {
+	position: fixed;
+	z-index: 100000;
+	max-width: calc(100vw - 16px);
+	padding: 5px 8px;
+	border: 1px solid #c3c4c7;
+	border-radius: 3px;
+	background: #fff;
+	color: #2c3338;
+	font-size: 12px;
+	line-height: 1.4;
+	white-space: nowrap;
+	pointer-events: none;
+}
+
 .qbp-thumbnail-placeholder {
 	display: inline-flex;
 	align-items: center;
@@ -190,7 +249,7 @@
 }
 
 .qbp-quizzes-table {
-	min-width: 900px;
+	min-width: 1200px;
 }
 
 .qbp-quiz-form-actions {
