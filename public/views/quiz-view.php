@@ -6,44 +6,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 $total = count( $quiz->questions );
 $quiz_settings = qbp_get_quiz_settings( $quiz );
 $show_check_answer_button = $quiz_settings['show_check_answer_button'];
-// Sort by persistent IDs so display order does not change the content version.
-$fingerprint_questions = array();
-foreach ( $quiz->questions as $fingerprint_question ) {
-	$fingerprint_answers = array();
-	foreach ( $fingerprint_question->answers as $fingerprint_answer ) {
-		$fingerprint_answers[] = array( (string) $fingerprint_answer->answer_id, $fingerprint_answer->answer_text, (int) $fingerprint_answer->is_correct );
-	}
-	usort( $fingerprint_answers, function ( $a, $b ) { return strcmp( $a[0], $b[0] ); } );
-	$fingerprint_questions[] = array(
-		(string) $fingerprint_question->id,
-		$fingerprint_question->question_text,
-		$fingerprint_question->question_explanation,
-		$fingerprint_question->question_hint,
-		$fingerprint_question->question_image,
-		$fingerprint_question->section_id,
-		(int) $fingerprint_question->is_multiselect,
-		$fingerprint_answers,
-	);
-}
-usort( $fingerprint_questions, function ( $a, $b ) { return strcmp( $a[0], $b[0] ); } );
-$fingerprint_sections = array();
-foreach ( $quiz->sections as $section ) {
-	$fingerprint_sections[] = array( (string) $section->id, $section->title, (int) $section->is_scored, null === $section->passing_score ? null : (int) $section->passing_score );
-}
-usort( $fingerprint_sections, function ( $a, $b ) { return strcmp( $a[0], $b[0] ); } );
-$quiz_fingerprint = hash( 'sha256', wp_json_encode( array( $quiz->title, (int) $quiz->is_scored, $quiz->scoring_mode, null === $quiz->passing_score ? null : (int) $quiz->passing_score, $fingerprint_sections, $fingerprint_questions ) ) );
-$legacy_fingerprint = $quiz_fingerprint;
-$structural_questions = array();
-foreach ( $fingerprint_questions as $question_data ) {
-	$answers = array();
-	foreach ( $question_data[7] as $answer_data ) { $answers[] = array( $answer_data[0], $answer_data[2] ); }
-	$structural_questions[] = array( $question_data[0], $question_data[5], $question_data[6], $answers );
-}
-$structural_sections = array();
-foreach ( $fingerprint_sections as $section_data ) { $structural_sections[] = array( $section_data[0], $section_data[2], $section_data[3] ); }
-$quiz_fingerprint = hash( 'sha256', wp_json_encode( array( (int) $quiz->is_scored, $quiz->scoring_mode, null === $quiz->passing_score ? null : (int) $quiz->passing_score, $structural_sections, $structural_questions ) ) );
+$fingerprints = qbp_get_quiz_fingerprints( $quiz );
+$quiz_fingerprint = $fingerprints['current'];
+$legacy_fingerprint = $fingerprints['legacy'];
 ?>
-<section class="qbp-quiz" data-quiz-id="<?php echo esc_attr( $quiz->id ); ?>" data-user-id="<?php echo esc_attr( get_current_user_id() ); ?>" data-quiz-fingerprint="<?php echo esc_attr( $quiz_fingerprint ); ?>" data-legacy-fingerprint="<?php echo esc_attr( $legacy_fingerprint ); ?>" data-question-order="<?php echo esc_attr( $quiz_settings['question_order'] ); ?>" data-shuffle-answers="<?php echo $quiz_settings['shuffle_answers'] ? '1' : '0'; ?>" data-progress-long="<?php esc_attr_e( 'Question %1$d of %2$d', 'quizbank-pro' ); ?>" data-progress-short="<?php esc_attr_e( 'Q %1$d / %2$d', 'quizbank-pro' ); ?>" data-next-label="<?php esc_attr_e( 'Next', 'quizbank-pro' ); ?>" data-finish-label="<?php esc_attr_e( 'Finish', 'quizbank-pro' ); ?>" data-show-check-answer-button="<?php echo $show_check_answer_button ? '1' : '0'; ?>" aria-label="<?php echo esc_attr( $quiz->title ); ?>">
+<section<?php echo $quiz_anchor ? ' id="' . esc_attr( $quiz_anchor ) . '"' : ''; ?> class="qbp-quiz" data-quiz-id="<?php echo esc_attr( $quiz->id ); ?>" data-user-id="<?php echo esc_attr( get_current_user_id() ); ?>" data-quiz-fingerprint="<?php echo esc_attr( $quiz_fingerprint ); ?>" data-legacy-fingerprint="<?php echo esc_attr( $legacy_fingerprint ); ?>" data-question-order="<?php echo esc_attr( $quiz_settings['question_order'] ); ?>" data-shuffle-answers="<?php echo $quiz_settings['shuffle_answers'] ? '1' : '0'; ?>" data-progress-long="<?php esc_attr_e( 'Question %1$d of %2$d', 'quizbank-pro' ); ?>" data-progress-short="<?php esc_attr_e( 'Q %1$d / %2$d', 'quizbank-pro' ); ?>" data-next-label="<?php esc_attr_e( 'Next', 'quizbank-pro' ); ?>" data-finish-label="<?php esc_attr_e( 'Finish', 'quizbank-pro' ); ?>" data-show-check-answer-button="<?php echo $show_check_answer_button ? '1' : '0'; ?>" aria-label="<?php echo esc_attr( $quiz->title ); ?>">
 	<noscript><p class="qbp-quiz__notice"><?php esc_html_e( 'Please enable JavaScript to take this quiz.', 'quizbank-pro' ); ?></p></noscript>
 	<div class="qbp-quiz__body" hidden>
 		<div class="qbp-quiz__resume" hidden>

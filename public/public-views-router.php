@@ -5,12 +5,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once plugin_dir_path( __FILE__ ) . 'controllers/quiz-controller.php';
+require_once plugin_dir_path( __FILE__ ) . 'controllers/grid-controller.php';
 
 /** Register assets before shortcode rendering in both block and classic themes. */
 function qbp_register_public_assets() {
 	$base_url = plugin_dir_url( __FILE__ );
-	wp_register_style( 'qbp-public', $base_url . 'css/qbp-public.css', array(), '1.1.31' );
+	wp_register_style( 'qbp-public', $base_url . 'css/qbp-public.css', array(), '1.1.33' );
 	wp_register_script( 'qbp-public', $base_url . 'js/qbp-public.js', array(), '1.1.21', true );
+	wp_register_script( 'qbp-grid', $base_url . 'js/qbp-grid.js', array(), '1.0.0', true );
 }
 add_action( 'init', 'qbp_register_public_assets' );
 
@@ -31,8 +33,12 @@ function qbp_render_quiz_shortcode( $atts ) {
 	wp_enqueue_script( 'qbp-public' );
 
 	$instance_id = wp_unique_id( 'qbp-quiz-' );
+	static $anchored_quizzes = array();
+	$quiz_anchor = isset( $anchored_quizzes[ $id ] ) ? '' : 'qbp-quiz-' . $id;
+	$anchored_quizzes[ $id ] = true;
 	ob_start();
 	include plugin_dir_path( __FILE__ ) . 'views/quiz-view.php';
 	return ob_get_clean();
 }
 add_shortcode( 'quizbankpro_quiz', 'qbp_render_quiz_shortcode' );
+add_shortcode( 'quizbankpro_grid', 'qbp_render_grid_shortcode' );

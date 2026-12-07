@@ -78,3 +78,32 @@ function qbp_get_public_quiz( $quiz_id ) {
 	);
 	return $quiz;
 }
+
+/** Compute both versions exactly as the player does, independently of display order. */
+function qbp_get_quiz_fingerprints( $quiz ) {
+	$questions = array();
+	foreach ( $quiz->questions as $question ) {
+		$answers = array();
+		foreach ( $question->answers as $answer ) {
+			$answers[] = array( (string) $answer->answer_id, $answer->answer_text, (int) $answer->is_correct );
+		}
+		usort( $answers, function ( $a, $b ) { return strcmp( $a[0], $b[0] ); } );
+		$questions[] = array( (string) $question->id, $question->question_text, $question->question_explanation, $question->question_hint, $question->question_image, $question->section_id, (int) $question->is_multiselect, $answers );
+	}
+	usort( $questions, function ( $a, $b ) { return strcmp( $a[0], $b[0] ); } );
+	$sections = array();
+	foreach ( $quiz->sections as $section ) {
+		$sections[] = array( (string) $section->id, $section->title, (int) $section->is_scored, null === $section->passing_score ? null : (int) $section->passing_score );
+	}
+	usort( $sections, function ( $a, $b ) { return strcmp( $a[0], $b[0] ); } );
+	$legacy = hash( 'sha256', wp_json_encode( array( $quiz->title, (int) $quiz->is_scored, $quiz->scoring_mode, null === $quiz->passing_score ? null : (int) $quiz->passing_score, $sections, $questions ) ) );
+	$structural_questions = array();
+	foreach ( $questions as $question ) {
+		$answers = array();
+		foreach ( $question[7] as $answer ) { $answers[] = array( $answer[0], $answer[2] ); }
+		$structural_questions[] = array( $question[0], $question[5], $question[6], $answers );
+	}
+	$structural_sections = array();
+	foreach ( $sections as $section ) { $structural_sections[] = array( $section[0], $section[2], $section[3] ); }
+	return array( 'current' => hash( 'sha256', wp_json_encode( array( (int) $quiz->is_scored, $quiz->scoring_mode, null === $quiz->passing_score ? null : (int) $quiz->passing_score, $structural_sections, $structural_questions ) ) ), 'legacy' => $legacy );
+}

@@ -164,11 +164,12 @@ function qbp_render_admin_quiz_shortcode_control( $quiz_id ) {
 }
 
 function qbp_render_quizzes_table_rows( $quizzes ) {
+	$destinations = qbp_grid_destinations();
 	ob_start();
 	?>
 	<?php if ( empty( $quizzes ) ) : ?>
 		<tr>
-			<td colspan="10" class="colspanchange"><?php esc_html_e( 'No quizzes defined yet. Use Add New Quiz to create your first quiz.', 'quizbank-pro' ); ?></td>
+			<td colspan="11" class="colspanchange"><?php esc_html_e( 'No quizzes defined yet. Use Add New Quiz to create your first quiz.', 'quizbank-pro' ); ?></td>
 		</tr>
 	<?php else : ?>
 		<?php foreach ( $quizzes as $quiz ) : ?>
@@ -254,6 +255,25 @@ function qbp_render_quizzes_table_rows( $quizzes ) {
 					<span class="count-badge" style="background: #2271b1; color: #fff; padding: 2px 8px; border-radius: 10px; font-weight: 600; font-size: 11px;">
 						<?php echo esc_html( absint( $quiz->total_questions ) ); ?>
 					</span>
+				</td>
+				<td class="qbp-grid-destination">
+					<?php if ( empty( $quiz->is_active ) ) : ?>
+						<strong><?php esc_html_e( 'Inactive', 'quizbank-pro' ); ?></strong><br><?php esc_html_e( 'Excluded from grids.', 'quizbank-pro' ); ?>
+					<?php else : ?>
+						<?php $public_quiz = qbp_get_public_quiz( $quiz_id ); ?>
+						<?php if ( ! $public_quiz ) : ?>
+							<strong><?php esc_html_e( 'Unable to check quiz', 'quizbank-pro' ); ?></strong>
+						<?php elseif ( empty( $public_quiz->questions ) ) : ?>
+							<strong><?php esc_html_e( 'No playable questions', 'quizbank-pro' ); ?></strong><br><?php esc_html_e( 'Excluded from grids until answerable questions are assigned.', 'quizbank-pro' ); ?>
+						<?php elseif ( empty( $destinations[ $quiz_id ] ) ) : ?>
+							<strong><?php esc_html_e( 'No destination found', 'quizbank-pro' ); ?></strong><br><?php esc_html_e( 'Add the quiz shortcode directly to a published, non-password-protected post or page. Synced patterns, templates and page builders may not be detected.', 'quizbank-pro' ); ?>
+						<?php else : ?>
+							<strong><?php echo count( $destinations[ $quiz_id ] ) > 1 ? esc_html__( 'Multiple destinations', 'quizbank-pro' ) : esc_html__( 'Linked', 'quizbank-pro' ); ?></strong>
+							<?php foreach ( $destinations[ $quiz_id ] as $index => $post_id ) : ?>
+								<br><?php echo 0 === $index ? esc_html__( 'Grid links to: ', 'quizbank-pro' ) : esc_html__( 'Also found: ', 'quizbank-pro' ); ?><a href="<?php echo esc_url( get_edit_post_link( $post_id, 'raw' ) ); ?>"><?php echo esc_html( get_the_title( $post_id ) ?: __( '(no title)', 'quizbank-pro' ) ); ?> (#<?php echo esc_html( $post_id ); ?>)</a>
+							<?php endforeach; ?>
+						<?php endif; ?>
+					<?php endif; ?>
 				</td>
 			</tr>
 		<?php endforeach; ?>

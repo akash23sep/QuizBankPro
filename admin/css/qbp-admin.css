@@ -1,4 +1,9 @@
 /* Fix for Dashicons not appearing in the admin menu */
+.qbp-grid-documentation { margin: 1.25rem 0; padding: 1rem 1.25rem; border: 1px solid #c3c4c7; border-left: 4px solid #2271b1; background: #fff; }
+.qbp-grid-documentation h2 { margin-top: 0; }
+.qbp-grid-documentation ul { list-style: disc; margin-left: 1.5rem; }
+.qbp-grid-destination { overflow-wrap: anywhere; }
+.qbp-quizzes-table .column-grid-destination { width: 220px; }
 #adminmenu .menu-icon-quizbank-pro div.wp-menu-image::before,
 #toplevel_page_quizbank-pro .wp-menu-image::before {
 	font-family: 'dashicons' !important;
@@ -265,7 +270,7 @@
 }
 
 .qbp-quizzes-table {
-	min-width: 1200px;
+	min-width: 1450px;
 }
 
 .qbp-quiz-form-actions {

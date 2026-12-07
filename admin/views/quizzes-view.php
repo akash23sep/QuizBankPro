@@ -353,6 +353,23 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
             <?php endif; ?>
         </div>
     <?php else : ?>
+        <div class="qbp-grid-documentation">
+            <h2><?php esc_html_e( 'Quiz grid shortcode', 'quizbank-pro' ); ?></h2>
+            <p><?php esc_html_e( 'Create an active quiz with answerable questions, then add its player shortcode directly to a published, non-password-protected post or page. Add the grid shortcode to the page where visitors should browse quizzes. A quiz without an eligible destination will not appear in the grid; check the Grid destination column below.', 'quizbank-pro' ); ?></p>
+            <p><code>[quizbankpro_quiz id="5"]</code> &mdash; <?php esc_html_e( 'Example player shortcode for quiz 5. Copy each quiz’s own shortcode from its row.', 'quizbank-pro' ); ?></p>
+            <ul>
+                <li><code>[quizbankpro_grid]</code> &mdash; <?php esc_html_e( 'All eligible quizzes, newest first.', 'quizbank-pro' ); ?></li>
+                <li><code>[quizbankpro_grid ids="1,3,4"]</code> &mdash; <?php esc_html_e( 'Specific quizzes in the specified order.', 'quizbank-pro' ); ?></li>
+                <li><code>[quizbankpro_grid topic_id="2"]</code> &mdash; <?php esc_html_e( 'Quizzes in topic 2.', 'quizbank-pro' ); ?></li>
+                <li><code>[quizbankpro_grid columns="3"]</code> &mdash; <?php esc_html_e( 'Three desktop columns; the grid adjusts on smaller screens. Supported values: 1–4.', 'quizbank-pro' ); ?></li>
+                <li><code>[quizbankpro_grid ids="1,3,4" topic_id="2"]</code></li>
+                <li><code>[quizbankpro_grid ids="1,3,4" topic_id="2" columns="3"]</code></li>
+                <li><code>[quizbankpro_grid topic_id="2" columns="2"]</code></li>
+                <li><code>[quizbankpro_grid ids="4,1" columns="3"]</code></li>
+            </ul>
+            <p><?php esc_html_e( 'Attributes can be combined in any order. When IDs and a topic are both supplied, only quizzes matching both are shown, in the ID order. Inactive, missing and unavailable quizzes are skipped.', 'quizbank-pro' ); ?></p>
+            <p><?php esc_html_e( 'Only directly placed player shortcodes are detected. Shortcodes inserted through synced patterns, templates or page builders may not be found. When multiple eligible posts or pages contain the same quiz, the grid links to the one with the lowest post ID; the destination column lists the matches.', 'quizbank-pro' ); ?></p>
+        </div>
         <p><a href="<?php echo esc_url( admin_url( 'admin.php?page=quizbank-pro&action=add' ) ); ?>" class="button button-primary"><?php esc_html_e( 'Add New Quiz', 'quizbank-pro' ); ?></a></p>
         <div class="qbp-quizzes-table-container">
             <table
@@ -373,6 +390,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                         <th scope="col" class="manage-column column-active" style="width: 8%;"><?php echo $sortable_header( 'is_active', __( 'Status', 'quizbank-pro' ) ); ?></th>
                         <th scope="col" class="manage-column column-style" style="width: 11%;"><?php echo $sortable_header( 'layout_style', __( 'Layout Style', 'quizbank-pro' ) ); ?></th>
                         <th scope="col" class="manage-column column-count" style="width: 8%; text-align: center;"><?php echo $sortable_header( 'questions', __( 'Questions', 'quizbank-pro' ) ); ?></th>
+                        <th scope="col" class="manage-column column-grid-destination"><?php esc_html_e( 'Grid destination', 'quizbank-pro' ); ?></th>
                     </tr>
                 </thead>
                 <tbody id="qbp-quizzes-table-body">
