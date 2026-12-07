@@ -1,11 +1,17 @@
 document.addEventListener('DOMContentLoaded', function() {
-	const maxAge = 30 * 24 * 60 * 60 * 1000;
 	function sameOrder(ids, expected) {
 		return Array.isArray(ids) && ids.length === expected.length && new Set(ids).size === expected.length && ids.every(function(id) { return typeof id === 'string' && expected.includes(id); });
 	}
 	function threshold(value) { return /^(?:[0-9]|[1-9][0-9]|100)$/.test(String(value)); }
 	function read(key) { try { return window.localStorage.getItem(key); } catch (error) { return null; } }
 	function initCard(card) {
+		const grid = card.closest('.qbp-grid');
+		if (!grid || grid.dataset.storageEnabled !== '1') { return; }
+		const showProgress = grid.dataset.showProgress === '1';
+		const showBadges = grid.dataset.showBadges === '1';
+		if (!showProgress && !showBadges) { return; }
+		const retentionDays = Number(grid.dataset.retentionDays);
+		const maxAge = (Number.isInteger(retentionDays) && retentionDays >= 1 && retentionDays <= 100 ? retentionDays : 30) * 24 * 60 * 60 * 1000;
 		let quiz;
 		try { quiz = JSON.parse(card.dataset.quiz); } catch (error) { return; }
 		const key = 'qbp_progress_u' + (card.dataset.userId || '0') + '_q' + card.dataset.quizId;
@@ -81,8 +87,8 @@ document.addEventListener('DOMContentLoaded', function() {
 			status.firstElementChild.textContent = verdict === 'passed' ? '\u2713' : (verdict === 'failed' ? '\u2717' : (verdict === 'in-progress' ? '\u25d4' : '\u2013'));
 			status.lastElementChild.textContent = verdict === 'in-progress' ? card.dataset.inProgress : card.dataset[verdict];
 			card.querySelector('.qbp-grid-card__progress-label').textContent = card.dataset.progressFormat.replace('%1$d', answered).replace('%2$d', questions.length);
-			status.hidden = false;
-			progress.hidden = false;
+			status.hidden = !showBadges;
+			progress.hidden = !showProgress;
 		}
 		window.addEventListener('storage', function(event) {
 			try { if (event.storageArea !== window.localStorage) { return; } } catch (error) { return; }

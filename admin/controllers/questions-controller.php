@@ -28,7 +28,7 @@ function qbp_get_questions_sort_args( $orderby = 'id', $order = 'desc' ) {
 	);
 }
 
-function qbp_get_questions_for_display( $orderby = 'id', $order = 'desc', $offset = 0, $topic_id = 0 ) {
+function qbp_get_questions_for_display( $orderby = 'id', $order = 'desc', $offset = 0, $topic_id = 0, $per_page = 20 ) {
 	global $wpdb;
 
 	$sort                  = qbp_get_questions_sort_args( $orderby, $order );
@@ -42,7 +42,7 @@ function qbp_get_questions_for_display( $orderby = 'id', $order = 'desc', $offse
 		"SELECT q.id, q.question_text, q.question_hint, q.question_image, q.is_multiselect, t.question_topic_name
 		FROM {$table_questions} q
 		JOIN {$table_question_topics} t ON q.question_topic_id = t.id{$topic_clause}
-		ORDER BY {$sort['column']} {$order_sql}{$secondary_order_sql} LIMIT 20 OFFSET %d", $offset
+		ORDER BY {$sort['column']} {$order_sql}{$secondary_order_sql} LIMIT %d OFFSET %d", $per_page, $offset
 	) );
 }
 
@@ -55,8 +55,10 @@ function qbp_get_questions_table_page( $orderby = 'id', $order = 'desc', $page =
 	if ( $wpdb->last_error ) {
 		return false;
 	}
-	$pagination = qbp_table_pagination( $total, $page );
-	$rows = qbp_get_questions_for_display( $orderby, $order, $pagination['offset'], $topic_id );
+	$settings = qbp_get_plugin_settings();
+	$per_page = $settings['questions_per_page'];
+	$pagination = qbp_table_pagination( $total, $page, $per_page );
+	$rows = qbp_get_questions_for_display( $orderby, $order, $pagination['offset'], $topic_id, $per_page );
 	return $wpdb->last_error ? false : array( 'rows' => $rows, 'pagination' => $pagination );
 }
 

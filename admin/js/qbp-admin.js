@@ -1,4 +1,16 @@
 document.addEventListener('DOMContentLoaded', function() {
+	document.querySelectorAll('.qbp-settings-section').forEach(section => {
+		const button = section.querySelector('.qbp-restore-defaults');
+		if (!button) return;
+		button.hidden = false;
+		button.addEventListener('click', function() {
+			section.querySelectorAll('[data-setting-default]').forEach(input => {
+				if (input.type === 'checkbox') input.checked = input.dataset.settingDefault === '1';
+				else input.value = input.dataset.settingDefault;
+				input.dispatchEvent(new Event('change', { bubbles: true }));
+			});
+		});
+	});
 	const container = document.getElementById('qbp-rows-container');
 	const addBtn = document.getElementById('qbp-add-row');
 	const fileInput = document.getElementById('question_image');
@@ -317,7 +329,8 @@ document.addEventListener('DOMContentLoaded', function() {
 	initSortableTable(quizzesTable, quizzesTableBody, {
 		action: 'qbp_sort_quizzes',
 		nonce: window.qbpAdmin ? qbpAdmin.sortQuizzesNonce : '',
-		errorText: window.qbpAdmin ? qbpAdmin.sortQuizzesErrorText : ''
+		errorText: window.qbpAdmin ? qbpAdmin.sortQuizzesErrorText : '',
+		pagination: document.querySelector('.qbp-table-pagination[data-table-type="quizzes"]')
 	});
 
 	['quiz_topics', 'question_topics'].forEach(type => {
@@ -550,7 +563,7 @@ document.addEventListener('DOMContentLoaded', function() {
 				status: pagination.querySelector('.qbp-page-status'),
 				topicSelect: filter.querySelector('.qbp-mapping-topic'),
 				search: filter.querySelector('.qbp-mapping-search'),
-				topic: '', page: 1, total: 0, sequence: 0, loading: false, failed: false
+				topic: '', page: 1, total: 0, perPage: 5, sequence: 0, loading: false, failed: false
 			};
 		});
 
@@ -566,7 +579,7 @@ document.addEventListener('DOMContentLoaded', function() {
 				column.topicSelect.disabled = !valid || Object.values(columns).some(item => item.loading);
 				column.search.disabled = column.topicSelect.disabled;
 				column.prev.disabled = busy || column.page <= 1;
-				column.next.disabled = busy || column.page >= Math.ceil(column.total / 5);
+				column.next.disabled = busy || column.page >= Math.ceil(column.total / column.perPage);
 				column.list.querySelectorAll('button').forEach(button => {
 					button.disabled = busy || button.dataset.boundary === '1';
 				});
@@ -590,9 +603,10 @@ document.addEventListener('DOMContentLoaded', function() {
 			const column = columns[name];
 			column.page = data.page;
 			column.total = data.total;
+			column.perPage = data.per_page;
 			column.list.textContent = '';
 			column.empty.hidden = data.total !== 0;
-			const pages = Math.max(1, Math.ceil(data.total / 5));
+			const pages = Math.max(1, Math.ceil(data.total / column.perPage));
 			column.status.textContent = qbpAdmin.mappingPageText.replace('%1$s', data.page).replace('%2$s', pages).replace('%3$s', data.total);
 			const rows = data.rows;
 			rows.forEach(question => {
@@ -640,7 +654,7 @@ document.addEventListener('DOMContentLoaded', function() {
 				const response = await fetch(qbpAdmin.ajaxUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' }, body: body.toString() });
 				const result = await response.json();
 				if (sequence !== column.sequence || state !== generation) return;
-				if (!response.ok || !result.success || !result.data || !Array.isArray(result.data.rows)) throw new Error(result.data && result.data.message || qbpAdmin.mappingErrorText);
+				if (!response.ok || !result.success || !result.data || !Array.isArray(result.data.rows) || !Number.isInteger(result.data.per_page) || result.data.per_page < 1 || result.data.per_page > 100) throw new Error(result.data && result.data.message || qbpAdmin.mappingErrorText);
 				render(name, result.data);
 			} catch (error) {
 				if (sequence !== column.sequence || state !== generation) return;
@@ -688,15 +702,15 @@ document.addEventListener('DOMContentLoaded', function() {
 			const index = assigned.indexOf(id);
 			if (button.classList.contains('qbp-mapping-add') && index === -1) {
 				assigned.push(id);
-				if (!columns.assigned.topic) columns.assigned.page = Math.ceil(assigned.length / 5);
+				if (!columns.assigned.topic) columns.assigned.page = Math.ceil(assigned.length / columns.assigned.perPage);
 			} else if (button.classList.contains('qbp-mapping-remove') && index !== -1) {
 				assigned.splice(index, 1);
 			} else if (button.classList.contains('qbp-mapping-up') && index > 0) {
 				[assigned[index - 1], assigned[index]] = [assigned[index], assigned[index - 1]];
-				if (!columns.assigned.topic) columns.assigned.page = Math.floor((index - 1) / 5) + 1;
+				if (!columns.assigned.topic) columns.assigned.page = Math.floor((index - 1) / columns.assigned.perPage) + 1;
 			} else if (button.classList.contains('qbp-mapping-down') && index >= 0 && index < assigned.length - 1) {
 				[assigned[index], assigned[index + 1]] = [assigned[index + 1], assigned[index]];
-				if (!columns.assigned.topic) columns.assigned.page = Math.floor((index + 1) / 5) + 1;
+				if (!columns.assigned.topic) columns.assigned.page = Math.floor((index + 1) / columns.assigned.perPage) + 1;
 			} else return;
 			refresh();
 		});

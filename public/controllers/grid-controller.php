@@ -55,7 +55,7 @@ function qbp_grid_positive_id( $value ) {
 
 function qbp_render_grid_shortcode( $atts ) {
 	global $wpdb;
-	$atts = shortcode_atts( array( 'ids' => '', 'topic_id' => '', 'columns' => '3' ), $atts, 'quizbankpro_grid' );
+	$atts = shortcode_atts( array( 'ids' => '', 'topic_id' => '', 'columns' => '' ), $atts, 'quizbankpro_grid' );
 	$ids = array();
 	if ( '' !== (string) $atts['ids'] ) {
 		foreach ( explode( ',', (string) $atts['ids'] ) as $id ) { $id = qbp_grid_positive_id( $id ); if ( $id ) { $ids[ $id ] = $id; } }
@@ -64,7 +64,8 @@ function qbp_render_grid_shortcode( $atts ) {
 	$topic = qbp_grid_positive_id( $atts['topic_id'] );
 	if ( '' !== (string) $atts['topic_id'] && ! $topic ) { return '<p class="qbp-notice">' . esc_html__( 'No quizzes are available.', 'quizbank-pro' ) . '</p>'; }
 	$columns = qbp_grid_positive_id( $atts['columns'] );
-	$columns = $columns >= 1 && $columns <= 4 ? $columns : 3;
+	$plugin_settings = qbp_get_plugin_settings();
+	$columns = $columns >= 1 && $columns <= 5 ? $columns : $plugin_settings['grid_columns'];
 	$table = $wpdb->prefix . 'qbp_quizzes';
 	$where = ' WHERE is_active = 1';
 	if ( $ids ) { $where .= ' AND id IN (' . implode( ',', array_map( 'absint', $ids ) ) . ')'; }

@@ -55,4 +55,14 @@ function qbp_register_admin_menus() {
 		'qbp-question-topics',
 		'qbp_render_topics_page'
 	);
+
+	// Sub-menu 5: Plugin Settings
+	add_submenu_page(
+		'quizbank-pro',
+		__( 'Settings', 'quizbank-pro' ),
+		__( 'Settings', 'quizbank-pro' ),
+		'manage_options',
+		'qbp-settings',
+		'qbp_render_settings_page'
+	);
 }

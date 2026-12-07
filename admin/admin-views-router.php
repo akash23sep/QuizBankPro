@@ -11,11 +11,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 add_action( 'wp_ajax_qbp_topic_table_page', 'qbp_ajax_topic_table_page' );
 
 /** Compute a valid page after rows have been added or removed. */
-function qbp_table_pagination( $total, $page = 1 ) {
+function qbp_table_pagination( $total, $page = 1, $per_page = 20 ) {
 	$total = max( 0, (int) $total );
-	$pages = max( 1, (int) ceil( $total / 20 ) );
+	$per_page = max( 1, (int) $per_page );
+	$pages = max( 1, (int) ceil( $total / $per_page ) );
 	$page = min( max( 1, absint( $page ) ), $pages );
-	return array( 'total' => $total, 'pages' => $pages, 'page' => $page, 'offset' => ( $page - 1 ) * 20 );
+	return array( 'total' => $total, 'pages' => $pages, 'page' => $page, 'offset' => ( $page - 1 ) * $per_page );
 }
 
 function qbp_render_table_pagination( $pagination, $type ) {
@@ -41,8 +42,10 @@ function qbp_get_topic_table_page( $type, $page = 1 ) {
 	if ( $wpdb->last_error ) {
 		return false;
 	}
-	$pagination = qbp_table_pagination( $total, $page );
-	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, {$name}, created_at FROM {$table} ORDER BY id DESC LIMIT 20 OFFSET %d", $pagination['offset'] ) );
+	$settings = qbp_get_plugin_settings();
+	$per_page = $settings[ 'quiz_topics' === $type ? 'quiz_topics_per_page' : 'question_topics_per_page' ];
+	$pagination = qbp_table_pagination( $total, $page, $per_page );
+	$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, {$name}, created_at FROM {$table} ORDER BY id DESC LIMIT %d OFFSET %d", $per_page, $pagination['offset'] ) );
 	return $wpdb->last_error ? false : array( 'rows' => $rows, 'pagination' => $pagination );
 }
 
@@ -79,8 +82,35 @@ function qbp_render_admin_tabs( $active_tab = 'quizbank-pro' ) {
 		<a href="<?php echo esc_url( admin_url( 'admin.php?page=qbp-quiz-topics' ) ); ?>" class="nav-tab <?php echo $active_tab === 'qbp-quiz-topics' ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Quiz Topics', 'quizbank-pro' ); ?></a>
 		<a href="<?php echo esc_url( admin_url( 'admin.php?page=qbp-questions' ) ); ?>" class="nav-tab <?php echo $active_tab === 'qbp-questions' ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Manage Questions', 'quizbank-pro' ); ?></a>
 		<a href="<?php echo esc_url( admin_url( 'admin.php?page=qbp-question-topics' ) ); ?>" class="nav-tab <?php echo $active_tab === 'qbp-question-topics' ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Question Topics', 'quizbank-pro' ); ?></a>
+		<a href="<?php echo esc_url( admin_url( 'admin.php?page=qbp-settings' ) ); ?>" class="nav-tab <?php echo $active_tab === 'qbp-settings' ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Settings', 'quizbank-pro' ); ?></a>
 	</h2>
 	<?php
+}
+
+function qbp_render_settings_page() {
+	$stored_plugin_settings = qbp_read_plugin_settings();
+	$form_plugin_settings = qbp_get_plugin_settings( $stored_plugin_settings );
+	if ( false === $stored_plugin_settings ) {
+		add_settings_error( 'qbp_messages', 'qbp_settings_load_failed', __( 'Settings could not be loaded. Saving is disabled to protect existing data.', 'quizbank-pro' ), 'error' );
+	}
+	if ( isset( $_POST['qbp_plugin_settings_action'], $_POST['qbp_plugin_settings'] ) && 'save' === $_POST['qbp_plugin_settings_action'] && is_array( $_POST['qbp_plugin_settings'] ) ) {
+		foreach ( qbp_get_plugin_settings_schema() as $key => $definition ) {
+			if ( isset( $_POST['qbp_plugin_settings'][ $key ] ) && is_string( $_POST['qbp_plugin_settings'][ $key ] ) ) {
+				$form_plugin_settings[ $key ] = wp_unslash( $_POST['qbp_plugin_settings'][ $key ] );
+			}
+		}
+	}
+	if ( isset( $_GET['qbp_settings_notice'] ) && is_string( $_GET['qbp_settings_notice'] ) ) {
+		$token = sanitize_text_field( wp_unslash( $_GET['qbp_settings_notice'] ) );
+		if ( preg_match( '/\A[a-f0-9-]{36}\z/', $token ) ) {
+			$key = 'qbp_plugin_settings_notice_' . get_current_user_id() . '_' . $token;
+			if ( get_transient( $key ) ) {
+				delete_transient( $key );
+				add_settings_error( 'qbp_messages', 'qbp_settings_saved', __( 'Settings saved successfully.', 'quizbank-pro' ), 'updated' );
+			}
+		}
+	}
+	include plugin_dir_path( __FILE__ ) . 'views/settings-view.php';
 }
 
 function qbp_render_quiz_topics_page() {
@@ -182,7 +212,10 @@ function qbp_render_quizzes_page() {
 	// Query lists for context parsing
 	$quiz_topics      = $wpdb->get_results( "SELECT id, quiz_topic_name FROM {$quiz_topics_table} WHERE is_active = 1 ORDER BY quiz_topic_name ASC" );
 	$qbp_quizzes_sort = qbp_get_quizzes_sort_args();
-	$quizzes          = qbp_get_quizzes_for_display( $qbp_quizzes_sort['orderby'], $qbp_quizzes_sort['order'] );
+	$quiz_table_result = qbp_get_quizzes_table_page( $qbp_quizzes_sort['orderby'], $qbp_quizzes_sort['order'] );
+	$quizzes = $quiz_table_result ? $quiz_table_result['rows'] : array();
+	$quiz_table_pagination = $quiz_table_result ? $quiz_table_result['pagination'] : qbp_table_pagination( 0 );
+	$quiz_table_load_failed = false === $quiz_table_result;
 
 	include plugin_dir_path( __FILE__ ) . 'views/quizzes-view.php';
 

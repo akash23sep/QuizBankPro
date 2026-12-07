@@ -6,11 +6,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 $total = count( $quiz->questions );
 $quiz_settings = qbp_get_quiz_settings( $quiz );
 $show_check_answer_button = $quiz_settings['show_check_answer_button'];
+$plugin_settings = qbp_get_plugin_settings();
 $fingerprints = qbp_get_quiz_fingerprints( $quiz );
 $quiz_fingerprint = $fingerprints['current'];
 $legacy_fingerprint = $fingerprints['legacy'];
 ?>
 <section<?php echo $quiz_anchor ? ' id="' . esc_attr( $quiz_anchor ) . '"' : ''; ?> class="qbp-quiz" data-quiz-id="<?php echo esc_attr( $quiz->id ); ?>" data-user-id="<?php echo esc_attr( get_current_user_id() ); ?>" data-quiz-fingerprint="<?php echo esc_attr( $quiz_fingerprint ); ?>" data-legacy-fingerprint="<?php echo esc_attr( $legacy_fingerprint ); ?>" data-question-order="<?php echo esc_attr( $quiz_settings['question_order'] ); ?>" data-shuffle-answers="<?php echo $quiz_settings['shuffle_answers'] ? '1' : '0'; ?>" data-progress-long="<?php esc_attr_e( 'Question %1$d of %2$d', 'quizbank-pro' ); ?>" data-progress-short="<?php esc_attr_e( 'Q %1$d / %2$d', 'quizbank-pro' ); ?>" data-next-label="<?php esc_attr_e( 'Next', 'quizbank-pro' ); ?>" data-finish-label="<?php esc_attr_e( 'Finish', 'quizbank-pro' ); ?>" data-show-check-answer-button="<?php echo $show_check_answer_button ? '1' : '0'; ?>" aria-label="<?php echo esc_attr( $quiz->title ); ?>">
+	<span class="qbp-quiz__storage-config" data-enabled="<?php echo $plugin_settings['enable_quiz_storage'] ? '1' : '0'; ?>" data-retention-days="<?php echo esc_attr( $plugin_settings['quiz_storage_retention_days'] ); ?>" hidden></span>
 	<noscript><p class="qbp-quiz__notice"><?php esc_html_e( 'Please enable JavaScript to take this quiz.', 'quizbank-pro' ); ?></p></noscript>
 	<div class="qbp-quiz__body" hidden>
 		<div class="qbp-quiz__resume" hidden>

@@ -361,7 +361,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                 <li><code>[quizbankpro_grid]</code> &mdash; <?php esc_html_e( 'All eligible quizzes, newest first.', 'quizbank-pro' ); ?></li>
                 <li><code>[quizbankpro_grid ids="1,3,4"]</code> &mdash; <?php esc_html_e( 'Specific quizzes in the specified order.', 'quizbank-pro' ); ?></li>
                 <li><code>[quizbankpro_grid topic_id="2"]</code> &mdash; <?php esc_html_e( 'Quizzes in topic 2.', 'quizbank-pro' ); ?></li>
-                <li><code>[quizbankpro_grid columns="3"]</code> &mdash; <?php esc_html_e( 'Three desktop columns; the grid adjusts on smaller screens. Supported values: 1–4.', 'quizbank-pro' ); ?></li>
+                <li><code>[quizbankpro_grid columns="3"]</code> &mdash; <?php esc_html_e( 'Three desktop columns; the grid adjusts on smaller screens. Valid values 1–5 override the default in Settings; omitted or invalid values use that default.', 'quizbank-pro' ); ?></li>
                 <li><code>[quizbankpro_grid ids="1,3,4" topic_id="2"]</code></li>
                 <li><code>[quizbankpro_grid ids="1,3,4" topic_id="2" columns="3"]</code></li>
                 <li><code>[quizbankpro_grid topic_id="2" columns="2"]</code></li>
@@ -371,6 +371,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
             <p><?php esc_html_e( 'Only directly placed player shortcodes are detected. Shortcodes inserted through synced patterns, templates or page builders may not be found. When multiple eligible posts or pages contain the same quiz, the grid links to the one with the lowest post ID; the destination column lists the matches.', 'quizbank-pro' ); ?></p>
         </div>
         <p><a href="<?php echo esc_url( admin_url( 'admin.php?page=quizbank-pro&action=add' ) ); ?>" class="button button-primary"><?php esc_html_e( 'Add New Quiz', 'quizbank-pro' ); ?></a></p>
+        <?php if ( $quiz_table_load_failed ) : ?><div class="notice notice-error inline"><p><?php esc_html_e( 'Quizzes could not be loaded. Please try again.', 'quizbank-pro' ); ?></p></div><?php endif; ?>
         <div class="qbp-quizzes-table-container">
             <table
                 id="qbp-quizzes-table"
@@ -394,9 +395,10 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                     </tr>
                 </thead>
                 <tbody id="qbp-quizzes-table-body">
-                    <?php echo function_exists( 'qbp_render_quizzes_table_rows' ) ? qbp_render_quizzes_table_rows( $quizzes ) : ''; ?>
+                    <?php if ( ! $quiz_table_load_failed ) : ?><?php echo qbp_render_quizzes_table_rows( $quizzes ); ?><?php endif; ?>
                 </tbody>
             </table>
+            <?php if ( ! $quiz_table_load_failed ) : ?><?php qbp_render_table_pagination( $quiz_table_pagination, 'quizzes' ); ?><?php endif; ?>
         </div>
     <?php endif; ?>
 </div>

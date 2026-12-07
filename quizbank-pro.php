@@ -22,6 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 register_activation_hook( __FILE__, 'qbp_activate_plugin' );
 
 require_once plugin_dir_path( __FILE__ ) . 'quiz-settings.php';
+require_once plugin_dir_path( __FILE__ ) . 'plugin-settings.php';
 
 function qbp_activate_plugin() {
 	require_once plugin_dir_path( __FILE__ ) . 'schema.php';
@@ -60,8 +61,8 @@ add_action( 'init', 'qbp_clear_unscored_quiz_sections_once', 2 );
 function qbp_enqueue_admin_assets( $hook_suffix ) {
 	wp_enqueue_style( 'qbp-admin-css', plugin_dir_url( __FILE__ ) . 'admin/css/qbp-admin.css', array(), '1.1.14' );
 
-	if ( in_array( $hook_suffix, array( 'toplevel_page_quizbank-pro', 'quizbank-pro_page_qbp-questions', 'quizbank-pro_page_qbp-quiz-topics', 'quizbank-pro_page_qbp-question-topics' ), true ) ) {
-		wp_enqueue_script( 'qbp-admin-js', plugin_dir_url( __FILE__ ) . 'admin/js/qbp-admin.js', array(), '1.1.14', true );
+	if ( in_array( $hook_suffix, array( 'toplevel_page_quizbank-pro', 'quizbank-pro_page_qbp-questions', 'quizbank-pro_page_qbp-quiz-topics', 'quizbank-pro_page_qbp-question-topics', 'quizbank-pro_page_qbp-settings' ), true ) ) {
+		wp_enqueue_script( 'qbp-admin-js', plugin_dir_url( __FILE__ ) . 'admin/js/qbp-admin.js', array(), '1.1.17', true );
 		wp_localize_script(
 			'qbp-admin-js',
 			'qbpAdmin',
@@ -105,5 +106,6 @@ require_once plugin_dir_path( __FILE__ ) . 'admin/controllers/quizzes-controller
 require_once plugin_dir_path( __FILE__ ) . 'admin/controllers/section-assignments-controller.php';
 require_once plugin_dir_path( __FILE__ ) . 'admin/controllers/question-topics-controller.php';
 require_once plugin_dir_path( __FILE__ ) . 'admin/controllers/questions-controller.php';
+require_once plugin_dir_path( __FILE__ ) . 'admin/controllers/settings-controller.php';
 require_once plugin_dir_path( __FILE__ ) . 'admin/admin-views-router.php';
 require_once plugin_dir_path( __FILE__ ) . 'public/public-views-router.php';

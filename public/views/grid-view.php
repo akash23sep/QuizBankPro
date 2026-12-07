@@ -1,8 +1,9 @@
 <?php
 /** Variables supplied by qbp_render_grid_shortcode. */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+$plugin_settings = qbp_get_plugin_settings();
 ?>
-<div class="qbp-grid qbp-grid--overlay-bar qbp-grid--columns-<?php echo esc_attr( $columns ); ?>">
+<div class="qbp-grid qbp-grid--overlay-bar qbp-grid--columns-<?php echo esc_attr( $columns ); ?>" data-storage-enabled="<?php echo $plugin_settings['enable_quiz_storage'] ? '1' : '0'; ?>" data-retention-days="<?php echo esc_attr( $plugin_settings['quiz_storage_retention_days'] ); ?>" data-show-progress="<?php echo $plugin_settings['grid_show_progress'] ? '1' : '0'; ?>" data-show-badges="<?php echo $plugin_settings['grid_show_badges'] ? '1' : '0'; ?>">
 	<?php foreach ( $cards as $card ) : ?>
 		<?php
 		$quiz = $card['quiz'];

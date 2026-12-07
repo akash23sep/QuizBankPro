@@ -4,6 +4,22 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/** Create or upgrade the plugin settings table. */
+function qbp_create_settings_table() {
+	global $wpdb;
+	$table_settings = $wpdb->prefix . 'qbp_settings';
+	$charset_collate = $wpdb->get_charset_collate();
+	require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+	$sql_settings = "CREATE TABLE $table_settings (
+		setting_key VARCHAR(100) NOT NULL,
+		setting_value LONGTEXT DEFAULT NULL,
+		created_at DATETIME NOT NULL,
+		modified_at DATETIME NOT NULL,
+		PRIMARY KEY  (setting_key)
+	) $charset_collate;";
+	dbDelta( $sql_settings );
+}
+
 /**
  * Execute custom database migrations for QuizBank Pro.
  */
@@ -128,6 +144,7 @@ function qbp_execute_database_migrations() {
 	dbDelta( $sql_quizzes );
 	dbDelta( $sql_quiz_sections );
 	dbDelta( $sql_mapping );
+	qbp_create_settings_table();
 
 	// =========================================================================
 	// INTEGRATED RELATIONAL FOREIGN KEY CONSTRAINT ROUTINES

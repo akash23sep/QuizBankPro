@@ -75,6 +75,8 @@ function qbp_ajax_mapping_page() {
 	}
 	$select = "SELECT q.id, q.question_text, q.is_active, t.question_topic_name FROM {$questions} q LEFT JOIN {$topics} t ON t.id = q.question_topic_id";
 	$topic_sql = '' !== $topic_raw ? $wpdb->prepare( ' AND q.question_topic_id = %d', (int) $topic_raw ) : '';
+	$plugin_settings = qbp_get_plugin_settings();
+	$per_page = $plugin_settings['assignment_questions_per_page'];
 	if ( 'available' === $column ) {
 		$excluded_ids = array_values( array_unique( array_merge( $ids, $excluded_ids ) ) );
 		$exclude = $excluded_ids ? ' AND q.id NOT IN (' . implode( ',', array_map( 'absint', $excluded_ids ) ) . ')' : '';
@@ -83,8 +85,8 @@ function qbp_ajax_mapping_page() {
 			wp_send_json_error( array( 'message' => __( 'Could not load questions.', 'quizbank-pro' ) ), 500 );
 		}
 		$total = (int) $total;
-		$page = min( $page, max( 1, (int) ceil( $total / 5 ) ) );
-		$rows = $wpdb->get_results( $wpdb->prepare( "{$select} WHERE q.is_active = 1{$exclude}{$topic_sql} ORDER BY q.id DESC LIMIT 5 OFFSET %d", ( $page - 1 ) * 5 ) );
+		$page = min( $page, max( 1, (int) ceil( $total / $per_page ) ) );
+		$rows = $wpdb->get_results( $wpdb->prepare( "{$select} WHERE q.is_active = 1{$exclude}{$topic_sql} ORDER BY q.id DESC LIMIT %d OFFSET %d", $per_page, ( $page - 1 ) * $per_page ) );
 	} else {
 		$id_sql = implode( ',', array_map( 'absint', $ids ) );
 		$total = $ids ? $wpdb->get_var( "SELECT COUNT(*) FROM {$questions} q WHERE q.id IN ({$id_sql}){$topic_sql}" ) : 0;
@@ -92,13 +94,13 @@ function qbp_ajax_mapping_page() {
 			wp_send_json_error( array( 'message' => __( 'Could not load questions.', 'quizbank-pro' ) ), 500 );
 		}
 		$total = (int) $total;
-		$page = min( $page, max( 1, (int) ceil( $total / 5 ) ) );
-		$rows = $ids ? $wpdb->get_results( $wpdb->prepare( "{$select} WHERE q.id IN ({$id_sql}){$topic_sql} ORDER BY FIELD(q.id, {$id_sql}) LIMIT 5 OFFSET %d", ( $page - 1 ) * 5 ) ) : array();
+		$page = min( $page, max( 1, (int) ceil( $total / $per_page ) ) );
+		$rows = $ids ? $wpdb->get_results( $wpdb->prepare( "{$select} WHERE q.id IN ({$id_sql}){$topic_sql} ORDER BY FIELD(q.id, {$id_sql}) LIMIT %d OFFSET %d", $per_page, ( $page - 1 ) * $per_page ) ) : array();
 	}
 	if ( ! empty( $wpdb->last_error ) ) {
 		wp_send_json_error( array( 'message' => __( 'Could not load questions. A question may have been deleted; reload the page.', 'quizbank-pro' ) ), 500 );
 	}
-	wp_send_json_success( array( 'rows' => $rows, 'page' => $page, 'total' => $total ) );
+	wp_send_json_success( array( 'rows' => $rows, 'page' => $page, 'total' => $total, 'per_page' => $per_page ) );
 }
 
 function qbp_get_quizzes_sort_args( $orderby = 'id', $order = 'desc' ) {
@@ -129,7 +131,7 @@ function qbp_get_quizzes_sort_args( $orderby = 'id', $order = 'desc' ) {
 	);
 }
 
-function qbp_get_quizzes_for_display( $orderby = 'id', $order = 'desc' ) {
+function qbp_get_quizzes_for_display( $orderby = 'id', $order = 'desc', $offset = 0, $per_page = 20 ) {
 	global $wpdb;
 
 	$sort              = qbp_get_quizzes_sort_args( $orderby, $order );
@@ -139,14 +141,28 @@ function qbp_get_quizzes_for_display( $orderby = 'id', $order = 'desc' ) {
 	$order_sql         = strtoupper( $sort['order'] );
 	$secondary_order   = 'q.id' === $sort['column'] ? '' : ', q.id DESC';
 
-	return $wpdb->get_results(
+	return $wpdb->get_results( $wpdb->prepare(
 		"SELECT q.id, q.title, q.layout_style, q.quiz_image, q.is_scored, q.scoring_mode, q.passing_score, q.is_active, q.created_at, qt.quiz_topic_name, COUNT(m.question_id) AS total_questions
 		FROM {$quizzes_table} q
 		LEFT JOIN {$quiz_topics_table} qt ON q.quiz_topic_id = qt.id
 		LEFT JOIN {$mapping_table} m ON q.id = m.quiz_id
 		GROUP BY q.id, q.title, q.layout_style, q.quiz_image, q.is_scored, q.scoring_mode, q.passing_score, q.is_active, q.created_at, qt.quiz_topic_name
-		ORDER BY {$sort['column']} {$order_sql}{$secondary_order}"
-	);
+		ORDER BY {$sort['column']} {$order_sql}{$secondary_order} LIMIT %d OFFSET %d", $per_page, $offset
+	) );
+}
+
+function qbp_get_quizzes_table_page( $orderby = 'id', $order = 'desc', $page = 1 ) {
+	global $wpdb;
+	$table = $wpdb->prefix . 'qbp_quizzes';
+	$total = $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" );
+	if ( $wpdb->last_error ) {
+		return false;
+	}
+	$settings = qbp_get_plugin_settings();
+	$per_page = $settings['quizzes_per_page'];
+	$pagination = qbp_table_pagination( $total, $page, $per_page );
+	$rows = qbp_get_quizzes_for_display( $orderby, $order, $pagination['offset'], $per_page );
+	return $wpdb->last_error ? false : array( 'rows' => $rows, 'pagination' => $pagination );
 }
 
 /** Render the shortcode and its accessible copy control. */
@@ -295,14 +311,18 @@ function qbp_ajax_sort_quizzes() {
 	$orderby = isset( $_POST['orderby'] ) ? sanitize_key( wp_unslash( (string) $_POST['orderby'] ) ) : 'id';
 	$order   = isset( $_POST['order'] ) ? sanitize_key( wp_unslash( (string) $_POST['order'] ) ) : 'desc';
 	$sort    = qbp_get_quizzes_sort_args( $orderby, $order );
-	$quizzes = qbp_get_quizzes_for_display( $sort['orderby'], $sort['order'] );
+	$page = isset( $_POST['page_number'] ) ? absint( $_POST['page_number'] ) : 1;
+	$result = qbp_get_quizzes_table_page( $sort['orderby'], $sort['order'], $page );
+	if ( false === $result ) {
+		wp_send_json_error( array( 'message' => __( 'Could not load quizzes.', 'quizbank-pro' ) ), 500 );
+	}
 
 	wp_send_json_success(
-		array(
-			'rows'    => qbp_render_quizzes_table_rows( $quizzes ),
+		array_merge( $result['pagination'], array(
+			'rows'    => qbp_render_quizzes_table_rows( $result['rows'] ),
 			'orderby' => $sort['orderby'],
 			'order'   => $sort['order'],
-		)
+		) )
 	);
 }
 
