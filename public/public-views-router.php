@@ -11,7 +11,8 @@ require_once plugin_dir_path( __FILE__ ) . 'controllers/grid-controller.php';
 function qbp_register_public_assets() {
 	$base_url = plugin_dir_url( __FILE__ );
 	wp_register_style( 'qbp-public', $base_url . 'css/qbp-public.css', array(), '1.1.34' );
-	wp_register_script( 'qbp-public', $base_url . 'js/qbp-public.js', array(), '1.1.23', true );
+	wp_register_script( 'qbp-stats', $base_url . 'js/qbp-stats.js', array(), '1.0.0', true );
+	wp_register_script( 'qbp-public', $base_url . 'js/qbp-public.js', array( 'qbp-stats' ), '1.1.24', true );
 	wp_register_script( 'qbp-grid', $base_url . 'js/qbp-grid.js', array(), '1.0.2', true );
 }
 add_action( 'init', 'qbp_register_public_assets' );

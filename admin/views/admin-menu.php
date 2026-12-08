@@ -56,6 +56,15 @@ function qbp_register_admin_menus() {
 		'qbp_render_topics_page'
 	);
 
+	add_submenu_page(
+		'quizbank-pro',
+		__( 'Stats / Reports', 'quizbank-pro' ),
+		__( 'Stats / Reports', 'quizbank-pro' ),
+		'manage_options',
+		'qbp-stats',
+		'qbp_render_stats_page'
+	);
+
 	// Sub-menu 5: Plugin Settings
 	add_submenu_page(
 		'quizbank-pro',

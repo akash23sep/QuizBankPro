@@ -82,6 +82,7 @@ function qbp_render_admin_tabs( $active_tab = 'quizbank-pro' ) {
 		<a href="<?php echo esc_url( admin_url( 'admin.php?page=qbp-quiz-topics' ) ); ?>" class="nav-tab <?php echo $active_tab === 'qbp-quiz-topics' ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Quiz Topics', 'quizbank-pro' ); ?></a>
 		<a href="<?php echo esc_url( admin_url( 'admin.php?page=qbp-questions' ) ); ?>" class="nav-tab <?php echo $active_tab === 'qbp-questions' ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Manage Questions', 'quizbank-pro' ); ?></a>
 		<a href="<?php echo esc_url( admin_url( 'admin.php?page=qbp-question-topics' ) ); ?>" class="nav-tab <?php echo $active_tab === 'qbp-question-topics' ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Question Topics', 'quizbank-pro' ); ?></a>
+		<a href="<?php echo esc_url( admin_url( 'admin.php?page=qbp-stats' ) ); ?>" class="nav-tab <?php echo $active_tab === 'qbp-stats' ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Stats / Reports', 'quizbank-pro' ); ?></a>
 		<a href="<?php echo esc_url( admin_url( 'admin.php?page=qbp-settings' ) ); ?>" class="nav-tab <?php echo $active_tab === 'qbp-settings' ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Settings', 'quizbank-pro' ); ?></a>
 	</h2>
 	<?php

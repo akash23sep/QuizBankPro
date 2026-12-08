@@ -20,6 +20,43 @@ function qbp_create_settings_table() {
 	dbDelta( $sql_settings );
 }
 
+/** Create the event table independently so existing installations can upgrade. */
+function qbp_create_stat_events_table() {
+	global $wpdb;
+	$table = $wpdb->prefix . 'qbp_stat_events';
+	$charset_collate = $wpdb->get_charset_collate();
+	require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+	$sql = "CREATE TABLE $table (
+		id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+		event_uuid CHAR(36) NOT NULL,
+		attempt_uuid CHAR(36) NOT NULL,
+		quiz_id BIGINT(20) NOT NULL,
+		question_id BIGINT(20) NOT NULL DEFAULT 0,
+		section_id BIGINT(20) DEFAULT NULL,
+		event_type VARCHAR(24) NOT NULL,
+		outcome VARCHAR(24) DEFAULT NULL,
+		quiz_fingerprint CHAR(64) NOT NULL,
+		occurred_at_utc DATETIME NOT NULL,
+		received_at_utc DATETIME NOT NULL,
+		PRIMARY KEY  (id),
+		UNIQUE KEY event_uuid (event_uuid),
+		UNIQUE KEY attempt_event_question (attempt_uuid,event_type,question_id),
+		KEY received_at_utc (received_at_utc),
+		KEY event_outcome (event_type,outcome),
+		KEY quiz_received (quiz_id,received_at_utc)
+	) $charset_collate;";
+	dbDelta( $sql );
+	$budget = $wpdb->prefix . 'qbp_stats_budget';
+	$sql_budget = "CREATE TABLE $budget (
+		id TINYINT(1) UNSIGNED NOT NULL,
+		window_start BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
+		event_count INT(11) UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY  (id)
+	) $charset_collate;";
+	dbDelta( $sql_budget );
+	$wpdb->query( "INSERT IGNORE INTO {$budget} (id, window_start, event_count) VALUES (1, 0, 0)" );
+}
+
 /**
  * Execute custom database migrations for QuizBank Pro.
  */
@@ -145,6 +182,7 @@ function qbp_execute_database_migrations() {
 	dbDelta( $sql_quiz_sections );
 	dbDelta( $sql_mapping );
 	qbp_create_settings_table();
+	qbp_create_stat_events_table();
 
 	// =========================================================================
 	// INTEGRATED RELATIONAL FOREIGN KEY CONSTRAINT ROUTINES

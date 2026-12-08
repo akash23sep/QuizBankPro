@@ -25,6 +25,7 @@ document.addEventListener('DOMContentLoaded', function() {
 		const storageEnabled = !!storageConfig && storageConfig.dataset.enabled === '1';
 		const fingerprint = quiz.dataset.quizFingerprint;
 		const autoCheck = quiz.dataset.showCheckAnswerButton === '0';
+		const stats = window.qbpCreateStats ? window.qbpCreateStats(quiz, questions, storageEnabled) : null;
 		const retentionDays = storageConfig ? Number(storageConfig.dataset.retentionDays) : 30;
 		const maxAge = (Number.isInteger(retentionDays) && retentionDays >= 1 && retentionDays <= 100 ? retentionDays : 30) * 24 * 60 * 60 * 1000;
 		let current = 0;
@@ -290,6 +291,7 @@ document.addEventListener('DOMContentLoaded', function() {
 			complete.querySelector('.qbp-quiz__complete-message').textContent = completeMessage;
 		}
 		function resetQuiz(focusHeading, clearStorage) {
+			if (stats) { stats.reset(); }
 			clearQuestions();
 			visited.clear();
 			hasProgress = false;
@@ -438,11 +440,11 @@ document.addEventListener('DOMContentLoaded', function() {
 				if (!event.target.matches('.qbp-answer input') || question.dataset.answered === '1') { return; }
 				const selectedCount = question.querySelectorAll('.qbp-answer input:checked').length;
 				check.disabled = selectedCount === 0;
-				if (readyForAutoCheck(question, selectedCount)) { evaluate(question); }
+				if (readyForAutoCheck(question, selectedCount) && evaluate(question) && stats) { stats.answer(question); }
 				saveProgress();
 			});
 			check.addEventListener('click', function() {
-				if (!check.disabled && evaluate(question)) { updateProgress(); saveProgress(); }
+				if (!check.disabled && evaluate(question)) { if (stats) { stats.answer(question); } updateProgress(); saveProgress(); }
 			});
 		});
 		track.addEventListener('click', function() {
@@ -496,7 +498,7 @@ document.addEventListener('DOMContentLoaded', function() {
 					const unanswered = questions.findIndex(function(question) { return question.dataset.answered !== '1'; });
 					if (unanswered >= 0) { next = unanswered; }
 				}
-				if (next === questions.length) { completedAttempt = true; }
+				if (next === questions.length) { if (!completedAttempt && stats) { stats.complete(); } completedAttempt = true; }
 				show(next, true, next < questions.length && grid.classList.contains('is-open')); saveProgress();
 			}
 		});
