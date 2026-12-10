@@ -102,6 +102,7 @@ function qbp_execute_database_migrations() {
 		id BIGINT(20) NOT NULL AUTO_INCREMENT,
 		quiz_topic_id BIGINT(20) NOT NULL,
 		title VARCHAR(255) NOT NULL,
+		quiz_description TEXT DEFAULT NULL,
 		quiz_image VARCHAR(255) DEFAULT NULL,
 		layout_style VARCHAR(50) DEFAULT 'paged' NOT NULL,
 		is_scored TINYINT(1) DEFAULT 0 NOT NULL,

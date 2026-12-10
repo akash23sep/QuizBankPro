@@ -67,11 +67,12 @@ function qbp_render_grid_shortcode( $atts ) {
 	$plugin_settings = qbp_get_plugin_settings();
 	$columns = $columns >= 1 && $columns <= 5 ? $columns : $plugin_settings['grid_columns'];
 	$table = $wpdb->prefix . 'qbp_quizzes';
-	$where = ' WHERE is_active = 1';
-	if ( $ids ) { $where .= ' AND id IN (' . implode( ',', array_map( 'absint', $ids ) ) . ')'; }
-	if ( $topic ) { $where .= $wpdb->prepare( ' AND quiz_topic_id = %d', $topic ); }
-	$order = $ids ? ' ORDER BY FIELD(id,' . implode( ',', array_map( 'absint', $ids ) ) . ')' : ' ORDER BY created_at DESC, id DESC';
-	$rows = $wpdb->get_results( "SELECT id, quiz_image FROM {$table}{$where}{$order}" );
+	$topics_table = $wpdb->prefix . 'qbp_quiz_topics';
+	$where = ' WHERE q.is_active = 1';
+	if ( $ids ) { $where .= ' AND q.id IN (' . implode( ',', array_map( 'absint', $ids ) ) . ')'; }
+	if ( $topic ) { $where .= $wpdb->prepare( ' AND q.quiz_topic_id = %d', $topic ); }
+	$order = $ids ? ' ORDER BY FIELD(q.id,' . implode( ',', array_map( 'absint', $ids ) ) . ')' : ' ORDER BY q.created_at DESC, q.id DESC';
+	$rows = $wpdb->get_results( "SELECT q.id, q.quiz_image, q.quiz_description, t.quiz_topic_name FROM {$table} q LEFT JOIN {$topics_table} t ON t.id = q.quiz_topic_id{$where}{$order}" );
 	$destinations = qbp_grid_destinations();
 	$cards = array();
 	foreach ( (array) $rows as $row ) {
@@ -80,7 +81,7 @@ function qbp_render_grid_shortcode( $atts ) {
 		if ( ! $quiz || empty( $quiz->questions ) ) { continue; }
 		$url = get_permalink( $destinations[ $row->id ][0] );
 		if ( ! $url ) { continue; }
-		$cards[] = array( 'quiz' => $quiz, 'image' => $row->quiz_image, 'url' => $url . '#qbp-quiz-' . $row->id );
+		$cards[] = array( 'quiz' => $quiz, 'image' => $row->quiz_image, 'description' => $row->quiz_description, 'topic' => $row->quiz_topic_name, 'url' => $url . '#qbp-quiz-' . $row->id );
 	}
 	if ( ! $cards ) { return '<p class="qbp-notice">' . esc_html__( 'No quizzes are available.', 'quizbank-pro' ) . '</p>'; }
 	wp_enqueue_style( 'qbp-public' );

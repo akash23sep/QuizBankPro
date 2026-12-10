@@ -9,7 +9,6 @@ document.addEventListener('DOMContentLoaded', function() {
 		if (!grid || grid.dataset.storageEnabled !== '1') { return; }
 		const showProgress = grid.dataset.showProgress === '1';
 		const showBadges = grid.dataset.showBadges === '1';
-		if (!showProgress && !showBadges) { return; }
 		const retentionDays = Number(grid.dataset.retentionDays);
 		const maxAge = (Number.isInteger(retentionDays) && retentionDays >= 1 && retentionDays <= 100 ? retentionDays : 30) * 24 * 60 * 60 * 1000;
 		let quiz;
@@ -18,11 +17,16 @@ document.addEventListener('DOMContentLoaded', function() {
 		const status = card.querySelector('.qbp-grid-card__status');
 		const progress = card.querySelector('.qbp-grid-card__progress');
 		const segments = card.querySelector('.qbp-grid-card__segments');
+		const stateLabel = card.querySelector('.qbp-grid-card__state-label');
+		const ctaLabel = card.querySelector('.qbp-grid-card__cta-label');
 		const questions = quiz.questions;
 		const byId = new Map(questions.map(function(q) { return [q.id, q]; }));
 		function refresh() {
 			status.hidden = true;
 			progress.hidden = true;
+			stateLabel.hidden = false;
+			stateLabel.textContent = card.dataset.notStarted;
+			ctaLabel.textContent = card.dataset.start;
 			segments.replaceChildren();
 			let saved;
 			try { saved = JSON.parse(read(key)); } catch (error) { return; }
@@ -38,14 +42,12 @@ document.addEventListener('DOMContentLoaded', function() {
 			if (currentVersion && currentVersion !== quiz.fingerprint && !(saved.version === 1 && currentVersion === quiz.legacy)) { return; }
 			if (saved.version === 2 && (typeof saved.completedAttempt !== 'boolean' || !sameOrder(saved.questionOrder, questions.map(function(q) { return q.id; })) || !saved.answerOrder || typeof saved.answerOrder !== 'object' || Array.isArray(saved.answerOrder) || !questions.every(function(q) { return sameOrder(saved.answerOrder[q.id], q.answers.map(function(a) { return a.id; })); }))) { return; }
 			const order = saved.version === 2 ? saved.questionOrder : questions.map(function(q) { return q.id; });
-			const visited = new Set(saved.visitedQuestionIds || []);
 			const results = new Map();
 			order.forEach(function(id) {
 				const q = byId.get(id);
 				const answer = Object.prototype.hasOwnProperty.call(saved.answers, id) ? saved.answers[id] : null;
 				let result = '';
 				if (answer) {
-					visited.add(id);
 					const chosen = new Set(answer.selected);
 					const matched = q.answers.filter(function(a) { return chosen.has(a.id); });
 					const correctCount = q.answers.filter(function(a) { return a.correct; }).length;
@@ -56,7 +58,7 @@ document.addEventListener('DOMContentLoaded', function() {
 				}
 				results.set(id, result);
 				const segment = document.createElement('span');
-				segment.className = 'qbp-grid-card__segment' + (result ? ' is-' + result : (visited.has(id) ? ' is-available' : ''));
+				segment.className = 'qbp-grid-card__segment' + (result ? ' is-' + result : '');
 				segments.appendChild(segment);
 			});
 			const answered = Array.from(results.values()).filter(Boolean).length;
@@ -84,8 +86,10 @@ document.addEventListener('DOMContentLoaded', function() {
 				} else if (quiz.scored === 1) { verdict = 'unavailable'; }
 			}
 			status.className = 'qbp-grid-card__status is-' + verdict;
-			status.firstElementChild.textContent = verdict === 'passed' ? '\u2713' : (verdict === 'failed' ? '\u2717' : (verdict === 'in-progress' ? '\u25d4' : '\u2013'));
-			status.lastElementChild.textContent = verdict === 'in-progress' ? card.dataset.inProgress : card.dataset[verdict];
+			status.querySelector('.qbp-grid-card__status-label').textContent = verdict === 'in-progress' ? card.dataset.inProgress : card.dataset[verdict];
+			ctaLabel.textContent = verdict === 'in-progress' ? card.dataset.continue : (verdict === 'failed' ? card.dataset.tryAgain : card.dataset.retake);
+			stateLabel.textContent = verdict === 'in-progress' ? card.dataset.inProgress : card.dataset[verdict];
+			stateLabel.hidden = showProgress;
 			card.querySelector('.qbp-grid-card__progress-label').textContent = card.dataset.progressFormat.replace('%1$d', answered).replace('%2$d', questions.length);
 			status.hidden = !showBadges;
 			progress.hidden = !showProgress;

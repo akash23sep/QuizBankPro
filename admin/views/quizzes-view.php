@@ -45,7 +45,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
     if ( isset( $_GET['quiz_id'] ) && $is_edit_page ) {
         $target_quiz_id = absint( wp_unslash( $_GET['quiz_id'] ) );
         if ( $target_quiz_id ) {
-            $edit_quiz = $wpdb->get_row( $wpdb->prepare( "SELECT id, title, quiz_topic_id, layout_style, quiz_image, is_scored, scoring_mode, passing_score, is_active, quiz_settings FROM {$quizzes_table} WHERE id = %d", $target_quiz_id ) );
+            $edit_quiz = $wpdb->get_row( $wpdb->prepare( "SELECT id, title, quiz_description, quiz_topic_id, layout_style, quiz_image, is_scored, scoring_mode, passing_score, is_active, quiz_settings FROM {$quizzes_table} WHERE id = %d", $target_quiz_id ) );
             $is_edit_mode = (bool) $edit_quiz;
         }
     }
@@ -73,6 +73,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
         ( $is_edit_mode && 'edit_quiz' === $_POST['qbp_quiz_action'] && isset( $_POST['target_quiz_id'] ) && absint( $_POST['target_quiz_id'] ) === (int) $edit_quiz->id )
     );
     $form_title = $is_edit_mode ? $edit_quiz->title : '';
+    $form_description = $is_edit_mode && null !== $edit_quiz->quiz_description ? $edit_quiz->quiz_description : '';
     $form_topic_id = $is_edit_mode ? (int) $edit_quiz->quiz_topic_id : 0;
     $form_passing_score = $is_edit_mode && null !== $edit_quiz->passing_score ? (string) $edit_quiz->passing_score : '';
     $form_is_scored = $is_edit_mode ? (int) $edit_quiz->is_scored : 0;
@@ -82,6 +83,7 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
     $form_quiz_settings = qbp_get_quiz_settings( $edit_quiz );
     if ( $submitted_quiz_form ) {
         $form_title = isset( $_POST['quiz_title'] ) && is_string( $_POST['quiz_title'] ) ? sanitize_text_field( wp_unslash( $_POST['quiz_title'] ) ) : '';
+        $form_description = isset( $_POST['quiz_description'] ) && is_string( $_POST['quiz_description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['quiz_description'] ) ) : '';
         $form_topic_id = isset( $_POST['quiz_topic_id'] ) ? absint( $_POST['quiz_topic_id'] ) : 0;
         $form_passing_score = isset( $_POST['passing_score'] ) && is_string( $_POST['passing_score'] ) ? wp_unslash( $_POST['passing_score'] ) : '';
         $form_is_scored = ! empty( $_POST['is_scored'] ) ? 1 : 0;
@@ -231,6 +233,12 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                                 <p><?php esc_html_e( 'The display name for your quiz module instance.', 'quizbank-pro' ); ?></p>
                             </div>
 
+                            <div class="form-field">
+                                <label for="quiz_description"><?php esc_html_e( 'Quiz Description', 'quizbank-pro' ); ?></label>
+                                <textarea name="quiz_description" id="quiz_description" maxlength="150" rows="3" aria-describedby="quiz-description-help"><?php echo esc_textarea( $form_description ); ?></textarea>
+                                <p id="quiz-description-help"><?php esc_html_e( 'Optional. Maximum 150 characters.', 'quizbank-pro' ); ?></p>
+                            </div>
+
                             <div class="form-field form-required">
                                 <label for="quiz_topic_id"><?php esc_html_e( 'Select Topic for this Quiz', 'quizbank-pro' ); ?></label>
                                 <select name="quiz_topic_id" id="quiz_topic_id" required style="max-width:100%;">
@@ -300,6 +308,12 @@ $sortable_header = function( $column, $label ) use ( $current_orderby, $current_
                                 <label for="quiz_title"><?php esc_html_e( 'Quiz Title', 'quizbank-pro' ); ?></label>
                                 <input type="text" name="quiz_title" id="quiz_title" value="<?php echo esc_attr( $form_title ); ?>" required style="max-width: 100%;">
                                 <p><?php esc_html_e( 'The display name for your quiz module instance.', 'quizbank-pro' ); ?></p>
+                            </div>
+
+                            <div class="form-field">
+                                <label for="quiz_description"><?php esc_html_e( 'Quiz Description', 'quizbank-pro' ); ?></label>
+                                <textarea name="quiz_description" id="quiz_description" maxlength="150" rows="3" aria-describedby="quiz-description-help"><?php echo esc_textarea( $form_description ); ?></textarea>
+                                <p id="quiz-description-help"><?php esc_html_e( 'Optional. Maximum 150 characters.', 'quizbank-pro' ); ?></p>
                             </div>
 
                             <div class="form-field form-required">

@@ -364,6 +364,11 @@ function qbp_process_quiz_form() {
 
 	$target_quiz_id = isset( $_POST['target_quiz_id'] ) ? absint( $_POST['target_quiz_id'] ) : 0;
 	$title         = isset( $_POST['quiz_title'] ) ? sanitize_text_field( wp_unslash( $_POST['quiz_title'] ) ) : '';
+	if ( isset( $_POST['quiz_description'] ) && ! is_string( $_POST['quiz_description'] ) ) {
+		add_settings_error( 'qbp_messages', 'qbp_quiz_description_invalid', __( 'Quiz description is invalid.', 'quizbank-pro' ), 'error' );
+		return;
+	}
+	$quiz_description = isset( $_POST['quiz_description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['quiz_description'] ) ) : '';
 	$quiz_topic_id = isset( $_POST['quiz_topic_id'] ) ? absint( $_POST['quiz_topic_id'] ) : 0;
 	$is_active     = ! empty( $_POST['is_active'] ) ? 1 : 0;
 	$layout_style = isset( $_POST['layout_style'] ) ? sanitize_key( wp_unslash( $_POST['layout_style'] ) ) : 'paged';
@@ -397,6 +402,10 @@ function qbp_process_quiz_form() {
 
 	if ( mb_strlen( $title, 'UTF-8' ) > 255 ) {
 		add_settings_error( 'qbp_messages', 'qbp_quiz_title_too_long', __( 'Quiz title cannot exceed 255 characters.', 'quizbank-pro' ), 'error' );
+		return;
+	}
+	if ( mb_strlen( $quiz_description, 'UTF-8' ) > 150 ) {
+		add_settings_error( 'qbp_messages', 'qbp_quiz_description_too_long', __( 'Quiz description cannot exceed 150 characters.', 'quizbank-pro' ), 'error' );
 		return;
 	}
 
@@ -493,6 +502,7 @@ function qbp_process_quiz_form() {
 			array(
 				'quiz_topic_id' => $quiz_topic_id,
 				'title'        => $title,
+				'quiz_description' => $quiz_description,
 				'layout_style' => $layout_style,
 				'quiz_image'   => $quiz_image_url,
 				'is_scored'    => $is_scored,
@@ -503,7 +513,7 @@ function qbp_process_quiz_form() {
 				'modified_at'  => $current_time,
 			),
 			array( 'id' => $target_quiz_id ),
-			array( '%d', '%s', '%s', '%s', '%d', '%s', '%d', '%d', '%s', '%s' ),
+			array( '%d', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%d', '%s', '%s' ),
 			array( '%d' )
 		);
 
@@ -547,6 +557,7 @@ function qbp_process_quiz_form() {
 		array(
 			'quiz_topic_id' => $quiz_topic_id,
 			'title'        => $title,
+			'quiz_description' => $quiz_description,
 			'layout_style' => $layout_style,
 			'quiz_image'   => $quiz_image_url,
 			'is_scored'    => $is_scored,
@@ -557,7 +568,7 @@ function qbp_process_quiz_form() {
 			'created_at'   => $current_time,
 			'modified_at'  => $current_time,
 		),
-		array( '%d', '%s', '%s', '%s', '%d', '%s', '%d', '%d', '%s', '%s', '%s' )
+		array( '%d', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%d', '%s', '%s', '%s' )
 	);
 
 	$new_quiz_id = $inserted ? (int) $wpdb->insert_id : 0;
