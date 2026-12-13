@@ -10,12 +10,35 @@ require_once plugin_dir_path( __FILE__ ) . 'controllers/grid-controller.php';
 /** Register assets before shortcode rendering in both block and classic themes. */
 function qbp_register_public_assets() {
 	$base_url = plugin_dir_url( __FILE__ );
-	wp_register_style( 'qbp-public', $base_url . 'css/qbp-public.css', array(), '1.1.38' );
+	wp_register_style( 'qbp-public', $base_url . 'css/qbp-public.css', array(), '1.1.39' );
 	wp_register_script( 'qbp-stats', $base_url . 'js/qbp-stats.js', array(), '1.0.0', true );
 	wp_register_script( 'qbp-public', $base_url . 'js/qbp-public.js', array( 'qbp-stats' ), '1.1.24', true );
 	wp_register_script( 'qbp-grid', $base_url . 'js/qbp-grid.js', array(), '1.0.3', true );
 }
 add_action( 'init', 'qbp_register_public_assets' );
+
+/**
+ * Block templates expand shortcodes before rendering blocks. In that case the
+ * Shortcode block's wpautop() would add paragraphs and breaks inside our HTML.
+ * Preserve the original block content only when it already contains a plugin
+ * output root; normal shortcode blocks and other plugins are unaffected.
+ */
+function qbp_preserve_rendered_shortcode_block( $content, $block ) {
+	$original = isset( $block['innerHTML'] ) ? $block['innerHTML'] : '';
+	if ( ! is_string( $original ) || false === strpos( $original, 'qbp-' ) ) {
+		return $content;
+	}
+
+	$tags = new WP_HTML_Tag_Processor( $original );
+	while ( $tags->next_tag() ) {
+		if ( ( 'DIV' === $tags->get_tag() && $tags->has_class( 'qbp-grid' ) ) ||
+			( 'SECTION' === $tags->get_tag() && $tags->has_class( 'qbp-quiz' ) ) ) {
+			return $original;
+		}
+	}
+	return $content;
+}
+add_filter( 'render_block_core/shortcode', 'qbp_preserve_rendered_shortcode_block', 10, 2 );
 
 /** Render a quiz without printing directly from the shortcode callback. */
 function qbp_render_quiz_shortcode( $atts ) {
